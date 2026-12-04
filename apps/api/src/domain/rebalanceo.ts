@@ -28,6 +28,44 @@ export function tareaRetirar(capacidad: number, libres: number): Parcial | null 
   return { cantidad, prioridad: libres === 0 ? "ALTA" : "MEDIA" };
 }
 
+/** REPONER resuelta [CR2-W10]: reservables en el umbral o por encima. */
+export function reponerResuelta(capacidad: number, reservables: number): boolean {
+  return reservables * 100 >= negocio.umbralReponerPct * capacidad;
+}
+
+/** RETIRAR resuelta [CR2-W10]: docks libres en el umbral o por encima. */
+export function retirarResuelta(capacidad: number, libres: number): boolean {
+  return libres * 100 >= negocio.umbralRetirarPct * capacidad;
+}
+
+export type TareaPendiente = { id: number; tipo: string; estacionId: string | null; vehiculoId: string | null };
+
+/** Ids de las PENDIENTE ya resueltas [CR2-W10]; estaciones son las activas. */
+export function tareasACancelar(
+  pendientes: TareaPendiente[],
+  estaciones: { id: string; capacidad: number }[],
+  presentes: VehiculoPresente[],
+  vehiculosDeTareas: VehiculoPresente[],
+): number[] {
+  return pendientes
+    .filter((t) => {
+      if (t.tipo === "REPONER" || t.tipo === "RETIRAR") {
+        const e = estaciones.find((x) => x.id === t.estacionId);
+        if (!e) return false;
+        const aqui = presentes.filter((v) => v.estacionId === e.id);
+        return t.tipo === "REPONER"
+          ? reponerResuelta(e.capacidad, aqui.filter(reservable).length)
+          : retirarResuelta(e.capacidad, docksLibres(e.capacidad, aqui.length));
+      }
+      const v = vehiculosDeTareas.find((x) => x.id === t.vehiculoId);
+      if (!v) return false;
+      if (t.tipo === "RECARGAR") return v.estado === "AVERIADO" || (v.bateria ?? 0) >= negocio.bateriaMinimaPct;
+      if (t.tipo === "RECOGER") return v.estado !== "FUERA_DE_ESTACION";
+      return false;
+    })
+    .map((t) => t.id);
+}
+
 /** RECARGAR [CR2-W1]: patinetes DISPONIBLE en estación con batería baja. */
 export function tareasRecargar(vehiculos: VehiculoPresente[]): TareaNueva[] {
   return vehiculos
