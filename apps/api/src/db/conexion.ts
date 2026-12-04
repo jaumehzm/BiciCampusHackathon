@@ -50,6 +50,15 @@ CREATE TABLE reservas (
   creada TEXT NOT NULL, expira TEXT NOT NULL, estado TEXT NOT NULL,
   avisada INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE tareas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tipo TEXT NOT NULL,
+  estacion_id TEXT REFERENCES estaciones(id),
+  vehiculo_id TEXT REFERENCES vehiculos(id),
+  cantidad INTEGER,
+  prioridad TEXT NOT NULL, estado TEXT NOT NULL, creada_en TEXT NOT NULL,
+  asignada_a TEXT, hecha_en TEXT
+);
 `;
 
 /** Abre la base (ruta o ":memory:") y crea el esquema si no existe. */

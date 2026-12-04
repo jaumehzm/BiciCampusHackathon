@@ -8,6 +8,7 @@ import { incidencias } from "./routes/incidencias.js";
 import { mantenimiento } from "./routes/mantenimiento.js";
 import { panel } from "./routes/panel.js";
 import { prestamos } from "./routes/prestamos.js";
+import { rebalanceo } from "./routes/rebalanceo.js";
 import { salud } from "./routes/salud.js";
 import { usuarios } from "./routes/usuarios.js";
 import { vehiculos } from "./routes/vehiculos.js";
@@ -31,6 +32,7 @@ export function crearApp(db: Db, deps: { politicaBloqueo?: PoliticaBloqueo } = {
     mantenimiento(db),
     panel(db),
     zonas(db),
+    rebalanceo(db),
   );
 
   app.use((_req, _res, next) => next(new ErrorNegocio("NO_ENCONTRADO", "Recurso no encontrado")));

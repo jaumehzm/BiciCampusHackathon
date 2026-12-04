@@ -26,4 +26,8 @@ export const negocio = {
   recargoLibreCent: 100, // [CR1-C5]
   devolucionesLibresMax: 3, // [CR1-C6]
   ventanaDevolucionesLibresDias: 7, // [CR1-C6]
+  umbralReponerPct: 25, // [CR2-W2]
+  objetivoReponerPct: 50, // [CR2-W2]
+  umbralRetirarPct: 10, // [CR2-W3]
+  objetivoRetirarPct: 25, // [CR2-W3]
 } as const;

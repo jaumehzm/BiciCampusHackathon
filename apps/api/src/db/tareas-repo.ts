@@ -1,0 +1,33 @@
+import type { Db } from "./conexion.js";
+import type { VehiculoPresente } from "../domain/estaciones.js";
+import type { TareaNueva } from "../domain/rebalanceo.js";
+
+/** Vehículos presentes (DISPONIBLE, RESERVADO, AVERIADO) en estaciones activas. */
+export function presentesEnActivas(db: Db): VehiculoPresente[] {
+  return db
+    .prepare(
+      `SELECT id, tipo, estacion_id AS estacionId, zona_id AS zonaId, estado, bateria FROM vehiculos
+       WHERE estado IN ('DISPONIBLE','RESERVADO','AVERIADO')
+       AND estacion_id IN (SELECT id FROM estaciones WHERE activa = 1) ORDER BY id`,
+    )
+    .all() as VehiculoPresente[];
+}
+
+export function insertarTarea(db: Db, t: TareaNueva, creadaEn: string) {
+  const info = db
+    .prepare(
+      `INSERT INTO tareas (tipo, estacion_id, vehiculo_id, cantidad, prioridad, estado, creada_en)
+       VALUES (?, ?, ?, ?, ?, 'PENDIENTE', ?)`,
+    )
+    .run(t.tipo, t.estacionId, t.vehiculoId, t.cantidad, t.prioridad, creadaEn);
+  return {
+    id: Number(info.lastInsertRowid),
+    tipo: t.tipo,
+    estacionId: t.estacionId,
+    vehiculoId: t.vehiculoId,
+    cantidad: t.cantidad,
+    prioridad: t.prioridad,
+    estado: "PENDIENTE" as const,
+    creadaEn,
+  };
+}
