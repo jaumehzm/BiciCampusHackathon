@@ -228,3 +228,20 @@ apps/api/test/aceptacion/cr2-generar.test.ts | 239 +++++++++++++++++++++++++++
 - Agentes o skills modificados: ninguno
 - Coste: 2.63 $
 
+## CR2-GENERAR-VEHICULOS
+
+- Llegada: 2026-12-04 16:18 (Europe/Madrid)
+- Cierre: 2026-12-05 00:20 (Europe/Madrid)
+- Minutos: 481.7
+- Modo: SIN DATO
+- Reglas tocadas: ninguno
+- Changes pausados: ninguno
+- Changes creados: ninguno
+- Tests modificados: 
+```
+.../test/aceptacion/cr2-generar-vehiculos.test.ts  | 106 +++++++++++++++++++++
+ 1 file changed, 106 insertions(+)
+```
+- Agentes o skills modificados: ninguno
+- Coste: 1.05 $
+
