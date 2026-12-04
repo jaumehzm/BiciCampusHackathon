@@ -3,8 +3,8 @@ import { negocio } from "./negocio.js";
 import { reservable } from "./vehiculos.js";
 
 export type TareaNueva = {
-  tipo: "REPONER" | "RETIRAR" | "RECARGAR";
-  estacionId: string;
+  tipo: "REPONER" | "RETIRAR" | "RECARGAR" | "RECOGER";
+  estacionId: string | null;
   vehiculoId: string | null;
   cantidad: number | null;
   prioridad: "ALTA" | "MEDIA" | "BAJA";
@@ -42,10 +42,19 @@ export function tareasRecargar(vehiculos: VehiculoPresente[]): TareaNueva[] {
     }));
 }
 
+/** RECOGER [CR2-W4]: un vehículo FUERA_DE_ESTACION, una tarea sin estación. */
+export function tareasRecoger(vehiculos: VehiculoPresente[]): TareaNueva[] {
+  return vehiculos
+    .filter((v) => v.estado === "FUERA_DE_ESTACION")
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((v) => ({ tipo: "RECOGER", estacionId: null, vehiculoId: v.id, cantidad: null, prioridad: "BAJA" }));
+}
+
 /** Estaciones activas (ordenadas por id) y vehículos presentes en ellas. */
 export function planificarTareas(
   estaciones: { id: string; capacidad: number }[],
   vehiculos: VehiculoPresente[],
+  fuera: VehiculoPresente[] = [],
 ): TareaNueva[] {
   const tareas: TareaNueva[] = [];
   for (const e of estaciones) {
@@ -56,5 +65,9 @@ export function planificarTareas(
     if (ret) tareas.push({ tipo: "RETIRAR", estacionId: e.id, vehiculoId: null, ...ret });
   }
   const activas = new Set(estaciones.map((e) => e.id));
-  return [...tareas, ...tareasRecargar(vehiculos.filter((v) => v.estacionId && activas.has(v.estacionId)))];
+  return [
+    ...tareas,
+    ...tareasRecargar(vehiculos.filter((v) => v.estacionId && activas.has(v.estacionId))),
+    ...tareasRecoger(fuera),
+  ];
 }

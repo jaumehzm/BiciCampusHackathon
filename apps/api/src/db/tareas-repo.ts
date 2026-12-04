@@ -13,6 +13,16 @@ export function presentesEnActivas(db: Db): VehiculoPresente[] {
     .all() as VehiculoPresente[];
 }
 
+/** Vehículos FUERA_DE_ESTACION, sin filtrar por estación. */
+export function fueraDeEstacion(db: Db): VehiculoPresente[] {
+  return db
+    .prepare(
+      `SELECT id, tipo, estacion_id AS estacionId, zona_id AS zonaId, estado, bateria FROM vehiculos
+       WHERE estado = 'FUERA_DE_ESTACION' ORDER BY id`,
+    )
+    .all() as VehiculoPresente[];
+}
+
 export function insertarTarea(db: Db, t: TareaNueva, creadaEn: string) {
   const info = db
     .prepare(
