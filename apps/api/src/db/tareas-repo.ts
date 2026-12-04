@@ -1,6 +1,6 @@
 import type { Db } from "./conexion.js";
 import type { VehiculoPresente } from "../domain/estaciones.js";
-import type { TareaNueva } from "../domain/rebalanceo.js";
+import type { TareaNueva, TareaPendiente } from "../domain/rebalanceo.js";
 
 /** Vehículos presentes (DISPONIBLE, RESERVADO, AVERIADO) en estaciones activas. */
 export function presentesEnActivas(db: Db): VehiculoPresente[] {
@@ -21,6 +21,30 @@ export function fueraDeEstacion(db: Db): VehiculoPresente[] {
        WHERE estado = 'FUERA_DE_ESTACION' ORDER BY id`,
     )
     .all() as VehiculoPresente[];
+}
+
+export function pendientes(db: Db): TareaPendiente[] {
+  return db
+    .prepare(
+      `SELECT id, tipo, estacion_id AS estacionId, vehiculo_id AS vehiculoId FROM tareas
+       WHERE estado = 'PENDIENTE' ORDER BY id`,
+    )
+    .all() as TareaPendiente[];
+}
+
+/** Vehículos por id, sin filtrar por estación. */
+export function vehiculosPorId(db: Db, ids: string[]): VehiculoPresente[] {
+  if (ids.length === 0) return [];
+  return db
+    .prepare(
+      `SELECT id, tipo, estacion_id AS estacionId, zona_id AS zonaId, estado, bateria FROM vehiculos
+       WHERE id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .all(...ids) as VehiculoPresente[];
+}
+
+export function cancelarTarea(db: Db, id: number): boolean {
+  return db.prepare(`UPDATE tareas SET estado = 'CANCELADA' WHERE id = ? AND estado = 'PENDIENTE'`).run(id).changes > 0;
 }
 
 export function insertarTarea(db: Db, t: TareaNueva, creadaEn: string) {
