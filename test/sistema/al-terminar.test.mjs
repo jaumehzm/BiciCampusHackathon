@@ -8,8 +8,20 @@ import { escribir, git, node, repoTemporal } from './_util.mjs';
 const HOOK = '.claude/guardias/al-terminar.mjs';
 
 // npx falso: registra los argumentos, imprime 60 líneas y sale con el código de FAKE_NPX_EXIT.
+// En Windows no se puede ejecutar un script sh: npx.cmd llama a un fake en Node con la misma lógica.
 function npxFalso() {
   const bin = mkdtempSync(join(tmpdir(), 'npx-falso-'));
+  if (process.platform === 'win32') {
+    writeFileSync(
+      join(bin, 'fake-npx.mjs'),
+      "import { writeFileSync } from 'node:fs';\n" +
+        "writeFileSync(process.env.FAKE_NPX_LOG, process.argv.slice(2).join(' ') + '\\n');\n" +
+        "for (let i = 1; i <= 60; i++) console.log('linea ' + i);\n" +
+        'process.exit(Number(process.env.FAKE_NPX_EXIT));\n',
+    );
+    writeFileSync(join(bin, 'npx.cmd'), '@echo off\r\nnode "%~dp0fake-npx.mjs" %*\r\n');
+    return bin;
+  }
   const f = join(bin, 'npx');
   writeFileSync(f, '#!/bin/sh\necho "$@" > "$FAKE_NPX_LOG"\nfor i in $(seq 1 60); do echo "linea $i"; done\nexit "$FAKE_NPX_EXIT"\n');
   chmodSync(f, 0o755);

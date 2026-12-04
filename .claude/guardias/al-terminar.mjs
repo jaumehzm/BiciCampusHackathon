@@ -37,11 +37,12 @@ function registrar(entrada, agente, rama) {
 function programador(change) {
   const tests = rutaTests(change);
   if (!existsSync(abs(tests))) return null;
-  const r = spawnSync('npx', ['vitest', 'run', tests, '--reporter=dot'], {
+   const r = spawnSync('npx', ['vitest', 'run', tests, '--reporter=dot'], {
     cwd: abs('.'),
     encoding: 'utf8',
     timeout: 270000,
     maxBuffer: 64 * 1024 * 1024,
+    shell: process.platform === 'win32', // npx es npx.cmd en Windows
   });
   const marca = `${RUTAS.estado}/verde-${change}.json`;
   if (r.status === 0) {
