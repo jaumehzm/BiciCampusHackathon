@@ -418,6 +418,12 @@ Escenario: [US-109] CA4 [CR2-W10] RECOGER pendiente de P-003 AVERIADO pasa a CAN
   Entonces responde 200 y tarea RECOGER P-003 pasa a CANCELADA
   Origen: B-114
 
+Escenario: [US-109] CA5 [CR2-W10] RECARGAR pendiente de P-018 AVERIADO pasa a CANCELADA
+  Dado P-018 AVERIADO con batería por debajo del mínimo (incidencia GRAVE de FRENOS); tarea RECARGAR P-018 PENDIENTE
+  Cuando u4 hace POST /api/rebalanceo/ejecutar (X-Reloj 2026-12-01T09:00)
+  Entonces responde 200 y tarea RECARGAR P-018 pasa a CANCELADA
+  Origen: D-096
+
 ## [US-110] Tomar una tarea respetando el cupo del operario
 Épica: CR2 | Cubre: CR2-W7 | Estimación: M | Depende de: cr2-prioridad | Change: cr2-tomar | Capacidad: estaciones | Estado-CR: NUEVA
 Decisiones: D-093
@@ -821,6 +827,7 @@ Escenario: [US-118] CA8 [CR2-W11] una tarea HECHA hace 169 h queda fuera de la v
 | CR2-W10 B-70 | US-109 CA2 |
 | CR2-W10 B-71 | US-109 CA3 |
 | CR2-W10 B-114 | US-109 CA4 |
+| CR2-W10 D-096 | US-109 CA5 (decisión, no caso de analista) |
 | CR2-W11 B-72 | US-118 CA1 |
 | CR2-W11 B-73 | US-118 CA2 |
 | CR2-W11 B-74 | US-118 CA3 |
