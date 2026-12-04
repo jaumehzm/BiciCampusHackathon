@@ -245,3 +245,21 @@ apps/api/test/aceptacion/cr2-generar.test.ts | 239 +++++++++++++++++++++++++++
 - Agentes o skills modificados: ninguno
 - Coste: 1.05 $
 
+## CR2-CANCELAR
+
+- Llegada: 2026-12-05 00:28 (Europe/Madrid)
+- Cierre: 2026-12-05 00:52 (Europe/Madrid)
+- Minutos: 23.7
+- Modo: SIN DATO
+- Reglas tocadas: ninguno
+- Changes pausados: ninguno
+- Changes creados: ninguno
+- Tests modificados: 
+```
+apps/api/test/aceptacion/cr2-cancelar.test.ts | 177 ++++++++++++++++++++++++++
+ apps/api/test/unit/cancelar-tareas.test.ts    |  26 ++++
+ 2 files changed, 203 insertions(+)
+```
+- Agentes o skills modificados: ninguno
+- Coste: 0.65 $
+
