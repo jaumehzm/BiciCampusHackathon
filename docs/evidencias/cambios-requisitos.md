@@ -211,3 +211,20 @@ apps/api/test/aceptacion/cr1-recargo-libre.test.ts | 317 +++++++++++++++++++++
 - Agentes o skills modificados: ninguno
 - Coste: 1.77 $
 
+## CR2-GENERAR
+
+- Llegada: 2026-12-04 15:41 (Europe/Madrid)
+- Cierre: 2026-12-04 16:15 (Europe/Madrid)
+- Minutos: 33.7
+- Modo: SIN DATO
+- Reglas tocadas: ninguno
+- Changes pausados: ninguno
+- Changes creados: ninguno
+- Tests modificados: 
+```
+apps/api/test/aceptacion/cr2-generar.test.ts | 239 +++++++++++++++++++++++++++
+ 1 file changed, 239 insertions(+)
+```
+- Agentes o skills modificados: ninguno
+- Coste: 2.63 $
+
