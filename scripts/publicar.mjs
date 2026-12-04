@@ -39,10 +39,15 @@ const cuerpo = (h) =>
   ].join('\n');
 const etiquetas = (h) => ['historia', ...(h.estimacion ? [`estimacion:${h.estimacion}`] : [])];
 
+// En Windows, gh puede ser un .cmd: se llama por el shell y cada argumento va entre comillas.
+const WINDOWS = process.platform === 'win32';
+const ejecutarGh = (args, opciones) =>
+  spawnSync('gh', WINDOWS ? args.map((a) => `"${a}"`) : args, { ...opciones, shell: WINDOWS });
+
 // Issues abiertas con el mismo título: se saltan, para no duplicar.
 let abiertas = new Set();
 if (publicar) {
-  const l = spawnSync('gh', ['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'title'], { encoding: 'utf8' });
+  const l = ejecutarGh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'title'], { encoding: 'utf8' });
   if (l.status !== 0) {
     console.error(`no se pudo listar las issues abiertas: ${l.stderr || l.error?.message}`);
     process.exit(1);
@@ -67,7 +72,7 @@ for (const h of historias) {
     console.log(`SALTADA (ya hay una issue abierta): ${titulo}`);
     continue;
   }
-  const r = spawnSync('gh', ['issue', 'create', '--title', titulo, '--label', etiquetas(h).join(','), '--body-file', '-'], {
+  const r = ejecutarGh(['issue', 'create', '--title', titulo, '--label', etiquetas(h).join(','), '--body-file', '-'], {
     input: cuerpo(h),
     encoding: 'utf8',
   });

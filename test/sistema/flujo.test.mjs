@@ -2,9 +2,26 @@
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { escribir, node, repoTemporal } from './_util.mjs';
+
+// gh falso para Windows: mismo comportamiento que el script sh del test de publicar, en Node.
+const FAKE_GH_JS = `import { appendFileSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const bin = dirname(fileURLToPath(import.meta.url));
+const log = join(bin, 'log.txt');
+const args = process.argv.slice(2);
+if (args[1] === 'list') {
+  appendFileSync(log + '.list', ['gh', ...args].join(' ') + '\\n');
+  process.stdout.write(readFileSync(join(bin, 'abiertas.json'), 'utf8'));
+} else {
+  appendFileSync(log + '.body', readFileSync(0, 'utf8'));
+  appendFileSync(log, ['gh', ...args].join(' ') + '\\n');
+  process.stdout.write('https://github.com/x/y/issues/1\\n');
+}
+`;
 
 const CAB = '| id | regla | actor | dado | cuando | status | code | efectos | parametros | decision |\n|---|---|---|---|---|---|---|---|---|---|\n';
 
@@ -217,12 +234,18 @@ test('publicar: exige sello, ensaya por defecto y crea con --publicar', () => {
   const log = join(bin, 'log.txt');
   const abiertas = join(bin, 'abiertas.json');
   writeFileSync(abiertas, '[]');
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!/bin/sh\nif [ "$2" = list ]; then echo "$@" >> "${log}.list"; cat "${abiertas}"; exit 0; fi\ncat >> "${log}.body"\necho "$@" >> "${log}"\necho https://github.com/x/y/issues/1\n`,
-  );
-  chmodSync(join(bin, 'gh'), 0o755);
-  const env = { PATH: `${bin}:${process.env.PATH}` };
+  if (process.platform === 'win32') {
+    // En Windows un script sh no se ejecuta: gh.cmd llama a un fake en Node con la misma lógica.
+    writeFileSync(join(bin, 'fake-gh.mjs'), FAKE_GH_JS);
+    writeFileSync(join(bin, 'gh.cmd'), '@echo off\r\nnode "%~dp0fake-gh.mjs" %*\r\n');
+  } else {
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/bin/sh\nif [ "$2" = list ]; then echo "$@" >> "${log}.list"; cat "${abiertas}"; exit 0; fi\ncat >> "${log}.body"\necho "$@" >> "${log}"\necho https://github.com/x/y/issues/1\n`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+  }
+  const env = { PATH: `${bin}${delimiter}${process.env.PATH}` };
 
   r = node(d, ['scripts/publicar.mjs', 'E1'], '', env);
   assert.equal(r.code, 0, r.err);
