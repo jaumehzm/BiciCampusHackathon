@@ -52,6 +52,24 @@ export function tareasAbiertas(db: Db) {
   }[];
 }
 
+const COLUMNAS_TAREA = `id, tipo, estacion_id AS estacionId, vehiculo_id AS vehiculoId, cantidad, prioridad, estado,
+       asignada_a AS asignadaA, creada_en AS creadaEn`;
+
+export function tareaPorId(db: Db, id: number) {
+  return db.prepare(`SELECT ${COLUMNAS_TAREA} FROM tareas WHERE id = ?`).get(id) as { estado: string } | undefined;
+}
+
+/** Solo estado ASIGNADA (una HECHA libera cupo) [CR2-W7]. */
+export function contarAsignadas(db: Db, usuario: string): number {
+  const fila = db.prepare(`SELECT COUNT(*) AS n FROM tareas WHERE estado = 'ASIGNADA' AND asignada_a = ?`).get(usuario) as { n: number };
+  return fila.n;
+}
+
+export function asignarTarea(db: Db, id: number, usuario: string) {
+  db.prepare(`UPDATE tareas SET estado = 'ASIGNADA', asignada_a = ? WHERE id = ? AND estado = 'PENDIENTE'`).run(usuario, id);
+  return db.prepare(`SELECT ${COLUMNAS_TAREA} FROM tareas WHERE id = ?`).get(id);
+}
+
 /** Vehículos por id, sin filtrar por estación. */
 export function vehiculosPorId(db: Db, ids: string[]): VehiculoPresente[] {
   if (ids.length === 0) return [];

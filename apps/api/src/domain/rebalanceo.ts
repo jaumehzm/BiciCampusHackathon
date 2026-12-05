@@ -1,6 +1,14 @@
 import { docksLibres, type VehiculoPresente } from "./estaciones.js";
 import { negocio } from "./negocio.js";
 import { reservable } from "./vehiculos.js";
+import { ErrorNegocio } from "../errors.js";
+
+/** Tomar una tarea [CR2-W7]: debe estar PENDIENTE y el operario tener cupo. */
+export function puedeTomar(estado: string, asignadasDelOperario: number): void {
+  if (estado !== "PENDIENTE") throw new ErrorNegocio("TRANSICION_INVALIDA", `No se puede tomar una tarea ${estado}`);
+  if (asignadasDelOperario >= negocio.tareasAsignadasMax)
+    throw new ErrorNegocio("CUPO_OPERARIO", "Has alcanzado el máximo de tareas asignadas");
+}
 
 export type TareaNueva = {
   tipo: "REPONER" | "RETIRAR" | "RECARGAR" | "RECOGER";
