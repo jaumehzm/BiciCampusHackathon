@@ -24,27 +24,9 @@ export function sh(cmd) {
 
 export const ramaActual = () => sh('git branch --show-current').trim();
 
-// Los hashes no dependen del fin de línea: con core.autocrlf en Windows el mismo fichero
-// llega con CRLF y saldría ROTO. Los binarios (con algún byte 0) se hashean tal cual.
-const CRLF = Buffer.from('\r\n');
-const LF = Buffer.from('\n');
-export function normalizar(dato) {
-  if (typeof dato === 'string') return dato.replace(/\r\n/g, '\n');
-  if (dato.includes(0) || !dato.includes(CRLF)) return dato;
-  const partes = [];
-  let i = 0;
-  for (let j = dato.indexOf(CRLF); j !== -1; j = dato.indexOf(CRLF, i)) {
-    partes.push(dato.subarray(i, j), LF);
-    i = j + 2;
-  }
-  partes.push(dato.subarray(i));
-  return Buffer.concat(partes);
-}
-const leer = (f) => normalizar(readFileSync(f));
-
 const sha = (...partes) => {
   const h = createHash('sha256');
-  for (const p of partes) h.update(normalizar(p));
+  for (const p of partes) h.update(p);
   return h.digest('hex');
 };
 export const sha256 = (txt) => sha(txt);
@@ -78,7 +60,7 @@ export function hashRuta(ruta) {
   for (const f of fs) {
     h.update(f);
     h.update('\0');
-    h.update(leer(abs(f)));
+    h.update(readFileSync(abs(f)));
     h.update('\0');
   }
   return h.digest('hex');
@@ -138,7 +120,7 @@ export function hashDiff() {
   for (const p of [...rutas].filter((p) => !excluido(p)).sort(cmp)) {
     h.update(`\0${p}\0`);
     const a = abs(p);
-    h.update(existsSync(a) && statSync(a).isFile() ? leer(a) :'\0BORRADO\0');
+    h.update(existsSync(a) && statSync(a).isFile() ? readFileSync(a) : '\0BORRADO\0');
   }
   return h.digest('hex');
 }

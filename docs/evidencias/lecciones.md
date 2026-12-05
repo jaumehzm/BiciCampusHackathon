@@ -187,4 +187,4 @@ rama.
 - La regla "sella alguien distinto de quien lanzó" no la comprueba ningún script.
 - La guardia y al-terminar viven en settings.local.json, que no está versionado (hay que copiar settings.local.example.json).
 - En Windows fallan 3 tests de al-terminar porque spawnSync('npx') no usa shell.
-- Los sellos se calculaban sobre los bytes crudos y en Windows, con core.autocrlf, salían ROTOS aunque el contenido no hubiera cambiado. Arreglado después del hackathon: lib.mjs normaliza CRLF a LF antes de cada hash (sellos, diff y QA); los binarios se hashean tal cual.
+- Los sellos se calculan sobre los bytes crudos y en Windows, con core.autocrlf, salen ROTOS aunque el contenido no haya cambiado (lib.mjs debería normalizar los saltos de línea antes del hash).
