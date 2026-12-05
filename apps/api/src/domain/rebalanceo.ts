@@ -108,6 +108,16 @@ export function tareasRecoger(vehiculos: VehiculoPresente[]): TareaNueva[] {
     .map((v) => ({ tipo: "RECOGER", estacionId: null, vehiculoId: v.id, cantidad: null, prioridad: "BAJA" }));
 }
 
+type Clave = { tipo: string; estacionId: string | null; vehiculoId: string | null };
+
+const claveDe = (t: Clave) => (t.tipo === "REPONER" || t.tipo === "RETIRAR" ? `${t.tipo}|${t.estacionId}` : `${t.tipo}|${t.vehiculoId}`);
+
+/** Descarta las candidatas cuya clave ya está abierta [CR2-W5]. */
+export function filtrarNuevas<T extends Clave>(candidatas: T[], abiertas: Clave[]): T[] {
+  const claves = new Set(abiertas.map(claveDe));
+  return candidatas.filter((c) => !claves.has(claveDe(c)));
+}
+
 /** Estaciones activas (ordenadas por id) y vehículos presentes en ellas. */
 export function planificarTareas(
   estaciones: { id: string; capacidad: number }[],

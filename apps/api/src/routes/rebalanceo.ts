@@ -17,7 +17,7 @@ import {
 import { rolDeUsuario } from "../db/incidencias-repo.js";
 import { exigirOperario } from "../domain/incidencias.js";
 import { dentroDeHorario } from "../domain/prestamos.js";
-import { ordenarCola, planificarTareas, puedeTomar, tareasACancelar } from "../domain/rebalanceo.js";
+import { filtrarNuevas, ordenarCola, planificarTareas, puedeTomar, tareasACancelar } from "../domain/rebalanceo.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function rebalanceo(db: Db) {
@@ -37,7 +37,8 @@ export function rebalanceo(db: Db) {
       );
       const ids = new Set(tareasACancelar(pend, estaciones, presentes, vehiculos));
       const tareasCanceladas = pend.filter((t) => ids.has(t.id) && cancelarTarea(db, t.id)).map((t) => ({ id: t.id, tipo: t.tipo }));
-      const tareas = planificarTareas(estaciones, presentes, fueraDeEstacion(db)).map((t) => insertarTarea(db, t, creadaEn));
+      const nuevas = filtrarNuevas(planificarTareas(estaciones, presentes, fueraDeEstacion(db)), tareasAbiertas(db));
+      const tareas = nuevas.map((t) => insertarTarea(db, t, creadaEn));
       return { tareas, tareasCanceladas };
     })();
     res.json({
