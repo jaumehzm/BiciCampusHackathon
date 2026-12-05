@@ -1,9 +1,13 @@
 import { Router } from "express";
+import { z } from "zod";
 import { estacionesActivas } from "../db/consultas.js";
 import type { Db } from "../db/conexion.js";
 import {
+  asignarTarea,
   cancelarTarea,
+  contarAsignadas,
   fueraDeEstacion,
+  tareaPorId,
   insertarTarea,
   pendientes,
   presentesEnActivas,
@@ -13,7 +17,7 @@ import {
 import { rolDeUsuario } from "../db/incidencias-repo.js";
 import { exigirOperario } from "../domain/incidencias.js";
 import { dentroDeHorario } from "../domain/prestamos.js";
-import { ordenarCola, planificarTareas, tareasACancelar } from "../domain/rebalanceo.js";
+import { ordenarCola, planificarTareas, puedeTomar, tareasACancelar } from "../domain/rebalanceo.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function rebalanceo(db: Db) {
@@ -49,6 +53,21 @@ export function rebalanceo(db: Db) {
     exigirOperario(rolDeUsuario(db, req.usuario));
     const tareas = ordenarCola(tareasAbiertas(db));
     res.json({ total: tareas.length, tareas });
+  });
+
+  router.post("/tareas/:id/tomar", (req, res) => {
+    if (!req.usuario) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Usuario no válido");
+    const usuario = req.usuario;
+    exigirOperario(rolDeUsuario(db, usuario));
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!id.success) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Id de tarea no válido");
+    const tarea = db.transaction(() => {
+      const actual = tareaPorId(db, id.data);
+      if (!actual) throw new ErrorNegocio("NO_ENCONTRADO", "Tarea no encontrada");
+      puedeTomar(actual.estado, contarAsignadas(db, usuario));
+      return asignarTarea(db, id.data, usuario);
+    })();
+    res.json(tarea);
   });
 
   return router;
