@@ -263,3 +263,21 @@ apps/api/test/aceptacion/cr2-cancelar.test.ts | 177 ++++++++++++++++++++++++++
 - Agentes o skills modificados: ninguno
 - Coste: 0.65 $
 
+## CR2-PRIORIDAD
+
+- Llegada: 2026-12-05 00:54 (Europe/Madrid)
+- Cierre: 2026-12-05 01:46 (Europe/Madrid)
+- Minutos: 52.6
+- Modo: SIN DATO
+- Reglas tocadas: ninguno
+- Changes pausados: ninguno
+- Changes creados: ninguno
+- Tests modificados: 
+```
+apps/api/test/aceptacion/cr2-prioridad.test.ts | 163 +++++++++++++++++++++++++
+ apps/api/test/unit/ordenar-cola.test.ts        |  20 +++
+ 2 files changed, 183 insertions(+)
+```
+- Agentes o skills modificados: ninguno
+- Coste: 1.69 $
+
