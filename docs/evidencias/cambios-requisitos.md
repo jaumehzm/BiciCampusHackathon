@@ -281,3 +281,21 @@ apps/api/test/aceptacion/cr2-prioridad.test.ts | 163 +++++++++++++++++++++++++
 - Agentes o skills modificados: ninguno
 - Coste: 1.69 $
 
+## CR2-TOMAR
+
+- Llegada: 2026-12-05 01:52 (Europe/Madrid)
+- Cierre: 2026-12-05 02:02 (Europe/Madrid)
+- Minutos: 10.4
+- Modo: SIN DATO
+- Reglas tocadas: ninguno
+- Changes pausados: ninguno
+- Changes creados: ninguno
+- Tests modificados: 
+```
+apps/api/test/aceptacion/cr2-tomar.test.ts | 136 +++++++++++++++++++++++++++++
+ apps/api/test/unit/puede-tomar.test.ts     |  17 ++++
+ 2 files changed, 153 insertions(+)
+```
+- Agentes o skills modificados: ninguno
+- Coste: 1.19 $
+
