@@ -32,6 +32,26 @@ export function pendientes(db: Db): TareaPendiente[] {
     .all() as TareaPendiente[];
 }
 
+/** Tareas abiertas (PENDIENTE y ASIGNADA; nunca HECHA ni CANCELADA) [CR2-W6]. */
+export function tareasAbiertas(db: Db) {
+  return db
+    .prepare(
+      `SELECT id, tipo, estacion_id AS estacionId, vehiculo_id AS vehiculoId, cantidad, prioridad, estado,
+       asignada_a AS asignadaA, creada_en AS creadaEn FROM tareas WHERE estado IN ('PENDIENTE','ASIGNADA')`,
+    )
+    .all() as {
+    id: number;
+    tipo: string;
+    estacionId: string | null;
+    vehiculoId: string | null;
+    cantidad: number | null;
+    prioridad: string;
+    estado: string;
+    asignadaA: string | null;
+    creadaEn: string;
+  }[];
+}
+
 /** Vehículos por id, sin filtrar por estación. */
 export function vehiculosPorId(db: Db, ids: string[]): VehiculoPresente[] {
   if (ids.length === 0) return [];

@@ -7,10 +7,13 @@ import {
   insertarTarea,
   pendientes,
   presentesEnActivas,
+  tareasAbiertas,
   vehiculosPorId,
 } from "../db/tareas-repo.js";
+import { rolDeUsuario } from "../db/incidencias-repo.js";
+import { exigirOperario } from "../domain/incidencias.js";
 import { dentroDeHorario } from "../domain/prestamos.js";
-import { planificarTareas, tareasACancelar } from "../domain/rebalanceo.js";
+import { ordenarCola, planificarTareas, tareasACancelar } from "../domain/rebalanceo.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function rebalanceo(db: Db) {
@@ -39,6 +42,13 @@ export function rebalanceo(db: Db) {
       canceladas: resultado.tareasCanceladas.length,
       tareasCanceladas: resultado.tareasCanceladas,
     });
+  });
+
+  router.get("/tareas", (req, res) => {
+    if (!req.usuario) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Usuario no válido");
+    exigirOperario(rolDeUsuario(db, req.usuario));
+    const tareas = ordenarCola(tareasAbiertas(db));
+    res.json({ total: tareas.length, tareas });
   });
 
   return router;

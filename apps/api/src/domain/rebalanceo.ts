@@ -66,6 +66,18 @@ export function tareasACancelar(
     .map((t) => t.id);
 }
 
+const ordenPrioridad = (p: string) => ["ALTA", "MEDIA", "BAJA"].indexOf(p);
+
+/** Cola del operario [CR2-W6]: prioridad, antigüedad por instante y id. */
+export function ordenarCola<T extends { id: number; prioridad: string; creadaEn: string }>(tareas: T[]): T[] {
+  return [...tareas].sort(
+    (a, b) =>
+      ordenPrioridad(a.prioridad) - ordenPrioridad(b.prioridad) ||
+      Date.parse(a.creadaEn) - Date.parse(b.creadaEn) ||
+      a.id - b.id,
+  );
+}
+
 /** RECARGAR [CR2-W1]: patinetes DISPONIBLE en estación con batería baja. */
 export function tareasRecargar(vehiculos: VehiculoPresente[]): TareaNueva[] {
   return vehiculos

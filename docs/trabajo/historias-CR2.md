@@ -348,6 +348,12 @@ Escenario: [US-107] CA5 [CR2-W6] con el mismo creadaEn va primero la tarea de me
   Entonces responde 200 y orden=tarea de menor id primero entre las de igual creadaEn
   Origen: B-91
 
+Escenario: [US-107] CA6 [CR2-W6] la cola no incluye las tareas HECHA ni CANCELADA
+  Dado tarea REPONER ST-07 PENDIENTE; tarea RETIRAR ST-02 ASIGNADA; tarea RECARGAR P-018 HECHA; tarea RECOGER P-003 CANCELADA
+  Cuando u4 hace GET /api/tareas
+  Entonces responde 200 con total=2 y tareas REPONER ST-07 (PENDIENTE) y RETIRAR ST-02 (ASIGNADA); no aparecen RECARGAR P-018 (HECHA) ni RECOGER P-003 (CANCELADA)
+  Origen: D-111
+
 ## [US-108] Cancelar tareas pendientes cuando la condición ya no se cumple
 Épica: CR2 | Cubre: CR2-W10 | Estimación: M | Depende de: cr2-generar | Change: cr2-cancelar | Capacidad: estaciones | Estado-CR: NUEVA
 Decisiones: -
@@ -879,6 +885,7 @@ Escenario: [US-118] CA8 [CR2-W11] una tarea HECHA hace 169 h queda fuera de la v
 | CR2-W6 B-89 | US-107 CA3 |
 | CR2-W6 B-90 | US-107 CA4 |
 | CR2-W6 B-91 | US-107 CA5 |
+| CR2-W6 D-111 | US-107 CA6 (decisión, no caso de analista) |
 | CR2-W7 B-41 | US-110 CA1 |
 | CR2-W7 B-42 | US-110 CA2 |
 | CR2-W7 B-43 | US-110 CA3 |
