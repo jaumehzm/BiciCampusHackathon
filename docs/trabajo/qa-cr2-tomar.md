@@ -1,50 +1,52 @@
 VEREDICTO: APROBADO
 
-Change: cr2-tomar. No existe docs/trabajo/impl-cr2-tomar.md; se revisó el diff de la rama con git (el diff vs main está en el árbol de trabajo, sin commits).
+Change: cr2-tomar (revisión repetida). `git diff main...HEAD` sale vacío porque la rama ya está fusionada en main (PR #12, 2ae5a8c) y la spec se archivó. Se revisó el código con `git diff fb329da..b5a3980` (fb329da es main antes del change). No existe docs/trabajo/impl-cr2-tomar.md.
 
 ## CRITERIOS
-- [US-110] CA1 [CR2-W7] u4 sin tareas toma la REPONER de ST-07: test idéntico, ok (status 200, estado, asignadaA y consulta a BD)
-- [US-110] CA2 [CR2-W7] u4 con 2 tareas toma la tercera (límite): ok (200, estado, asignadaA, BD, recuento=3)
-- [US-110] CA4 [CR2-W7] u4 con una tarea HECHA recupera cupo y toma otra: ok (HECHA no cuenta, recuento=3)
-- [US-110] CA3 [CR2-W7] u4 con 3 tareas no puede tomar una cuarta: ok (409, CUPO_OPERARIO, sigue PENDIENTE con asignada_a null, recuento=3)
-- [US-111] CA1 [CR2-W7] u1 USUARIO no puede tomar una tarea: ok (409, ROL_NO_AUTORIZADO, sigue PENDIENTE)
-- [US-111] CA2 [CR2-W7] u5 GESTOR no puede tomar una tarea: ok (409, ROL_NO_AUTORIZADO, sigue PENDIENTE)
-- [US-111] CA3 [CR2-W7] u4 no puede tomar una tarea ya ASIGNADA: ok (409, TRANSICION_INVALIDA, conserva ASIGNADA y u4)
-- [US-111] CA4 [CR2-W7] u4 no puede tomar una tarea HECHA: ok (409, TRANSICION_INVALIDA, sigue HECHA)
-- [US-111] CA5 [CR2-W7] u4 no puede tomar una tarea CANCELADA: ok (409, TRANSICION_INVALIDA, sigue CANCELADA)
+- [US-110] CA1 [CR2-W7] u4 sin tareas toma la REPONER de ST-07: ok (200, estado, asignadaA y consulta a BD; cr2-tomar.test.ts:33)
+- [US-110] CA2 [CR2-W7] u4 con 2 tareas toma la tercera (límite): ok (cr2-tomar.test.ts:44, recuento=3)
+- [US-110] CA4 [CR2-W7] u4 con una tarea HECHA recupera cupo y toma otra: ok (cr2-tomar.test.ts:58, HECHA no cuenta)
+- [US-110] CA3 [CR2-W7] u4 con 3 tareas no puede tomar una cuarta: ok (409, CUPO_OPERARIO, sigue PENDIENTE; cr2-tomar.test.ts:73)
+- [US-111] CA1 [CR2-W7] u1 USUARIO no puede tomar una tarea: ok (409, ROL_NO_AUTORIZADO, sigue PENDIENTE; :87)
+- [US-111] CA2 [CR2-W7] u5 GESTOR no puede tomar una tarea: ok (:97)
+- [US-111] CA3 [CR2-W7] u4 no puede tomar una tarea ya ASIGNADA: ok (409, TRANSICION_INVALIDA, conserva ASIGNADA y u4; :107)
+- [US-111] CA4 [CR2-W7] u4 no puede tomar una tarea HECHA: ok (:117)
+- [US-111] CA5 [CR2-W7] u4 no puede tomar una tarea CANCELADA: ok (:127)
 
-9/9 escenarios con test de título idéntico. No hay PENDIENTE ni tests sobrantes. Los tests comprueban valores concretos y estado posterior en BD; ninguno es vacuo.
+9/9 escenarios con test de título idéntico, sin PENDIENTE ni tests sobrantes. Los tests comprueban status, code, campos y estado posterior en BD; ninguno es vacuo. Orden de validación del código (apps/api/src/routes/rebalanceo.ts:58-70) coincide con design.md y D-113. Status 409 para CUPO_OPERARIO (errors.ts:19) conforme a D-001; el code está en el catálogo del contrato.
 
 ## SEGURIDAD
-1. zod: la ruta nueva usa `z.coerce.number().int().positive().safeParse(req.params.id)` (routes/rebalanceo.ts:62). La ruta no tiene cuerpo. ok.
-2. SQL parametrizado: el grep devuelve solo `${columnas}`, `${presentes}`, `${sql}` y `${COLUMNAS_TAREA}`. Son constantes internas, no entrada de usuario. Los valores van con `?`. ok.
-3. Rol: `exigirOperario(rolDeUsuario(...))` va antes del id. Tests ROL_NO_AUTORIZADO en verde (u1 y u5). No hay titularidad que comprobar: tomar es sobre una tarea PENDIENTE sin dueño. ok.
-4. eval, new Function y child_process: grep vacío. ok.
-5. IA en el producto: grep vacío. ok.
-6. Secretos: `grep -rniE 'api[_-]?key|secret|password' apps/api/src apps/web/src` vacío. git status no muestra ningún .env. ok.
-7. Errores 500: el diff no toca el manejador de errores. Los ErrorNegocio llevan mensajes de negocio sin detalles internos. No lo revisé a fondo (ver SIN VERIFICAR).
-8. X-Reloj: middleware.ts:20 lo ignora si NODE_ENV === "production". ok.
-9. npm audit --omit=dev: 0 vulnerabilidades. El diff no añade dependencias. ok.
-10. Límites de entrada: no hay cuerpo ni texto libre nuevo; el id está acotado por zod. No revisé el límite de express.json (preexistente).
+1. zod: `z.coerce.number().int().positive().safeParse(req.params.id)` en apps/api/src/routes/rebalanceo.ts:62. La ruta no tiene cuerpo. ok.
+2. SQL: `grep -rnE 'prepare\(`[^`]*\$\{' apps/api/src` devuelve 5 líneas (consultas.ts:29,48; incidencias-repo.ts:63; tareas-repo.ts:59,70). Solo interpolan constantes internas (columnas, COLUMNAS_TAREA, sql); los valores van con `?`. ok.
+3. Rol: `exigirOperario(rolDeUsuario(db, usuario))` (rebalanceo.ts:60) antes del id; tests ROL_NO_AUTORIZADO de u1 y u5 en verde. No hay titular que comprobar (tarea PENDIENTE sin dueño). ok.
+4. eval/new Function/child_process: grep vacío. ok.
+5. IA (anthropic|openai|@ai-sdk): grep vacío. ok.
+6. Secretos: grep `api[_-]?key|secret|password` en apps/api/src y apps/web/src vacío; git status limpio, sin .env. ok.
+7. Errores 500: app.ts:50 devuelve `{ code: "ERROR_INTERNO", message: "Error interno" }` sin stack ni message interno. ok.
+8. X-Reloj: middleware.ts:20 ignora la cabecera si NODE_ENV === "production". ok.
+9. npm audit --omit=dev: found 0 vulnerabilities. El diff no añade dependencias. ok.
+10. Límites: `express.json()` sin límite explícito (app.ts:21), preexistente, el change no añade cuerpo ni texto libre. Ver hallazgo 3.
 
 ## HALLAZGOS
-1. apps/api/test/unit/lectura-web.test.ts y las suites web e1/e2/e4-web: `npm test` sale en rojo. Es la deuda previa de D-112, que no causa este change. [BAJA] Anotada para el siguiente change.
-2. apps/api/src/routes/rebalanceo.ts:58-70: el 404 NO_ENCONTRADO y el 422 PARAMETRO_INVALIDO de `:id` están implementados según design.md pero ningún escenario los cubre. Es coherente con la spec, no es un defecto. [BAJA] Anotado.
-3. Alcance: el diff solo toca lo que piden las tasks (negocio.ts, errors.ts, rebalanceo.ts de dominio, tareas-repo.ts, la ruta, el test unitario) más D-113 en decisiones.md. No hay cambios de .claude/, scripts/ ni test/sistema/. Parámetro tareasAsignadasMax=3 coincide con la épica CR2 W7. Sin hallazgo.
-4. apps/api/src/db/tareas-repo.ts:59: `tareaPorId` tipa el retorno solo como `{ estado: string }`. `asignarTarea` devuelve sin tipar. Menor. [BAJA]
+1. apps/web (suites e1/e2/e4-web) y `npm run test:sistema`: `npm test` sale en rojo por las suites web (p. ej. e1-web "Unable to find role=list and name Estaciones"). Es la deuda previa D-112, no la causa este change. [BAJA]
+2. apps/api/src/routes/rebalanceo.ts:62-67: el 422 PARAMETRO_INVALIDO de `:id` y el 404 NO_ENCONTRADO están en design.md y D-113, pero ningún escenario ni test los cubre. Coherente con la spec. [BAJA]
+3. apps/api/src/app.ts:21: `express.json()` sin límite de tamaño (preexistente). [BAJA]
+4. apps/api/src/db/tareas-repo.ts:59: `tareaPorId` se tipa solo como `{ estado: string }` aunque selecciona todas las columnas; `asignarTarea` (:70) devuelve sin tipar. [BAJA]
+5. Trazabilidad del sello: el sello anterior (docs/aprobaciones/qa-cr2-tomar.json) guarda un hash de diff distinto, y `estado.mjs` marca la spec como ROTO porque openspec/changes/cr2-tomar ya no existe (se archivó en 59afc23). No es un defecto de código; el diff cambió por el archivado y la fusión, y la persona debe resellar. [BAJA]
+Alcance: el diff no toca .claude/, scripts/, test/sistema/ ni apps/web; solo negocio.ts, errors.ts, domain/rebalanceo.ts, tareas-repo.ts, la ruta, los tests y D-113. `tareasAsignadasMax = 3` coincide con CR2-W7 y se usa vía `negocio` (rebalanceo.ts de dominio). Sin sobreconstrucción.
 
 Ningún hallazgo ALTA ni MEDIA.
 
 ## EVIDENCIA
 - `npx vitest run apps/api/test/aceptacion/cr2-tomar.test.ts apps/api/test/unit/puede-tomar.test.ts`: Test Files 2 passed (2); Tests 14 passed (14)
-- `npm run build`: tsc y vite build sin errores ("built in 559ms")
-- `npm test`: ROJO por deuda previa. En apps/api falla 1 test (lectura-web.test.ts "null, reserva y préstamo": Cannot read properties of null (reading 'tipo')). cr2-tomar.test.ts 9/9 y puede-tomar.test.ts 5/5 pasan. Las suites web fallan (e1-web "Unable to find role=list and name Estaciones", localStorage). Todo esto es D-112.
+- `npm run build`: tsc sin errores; "built in 696ms"
+- `npm test`: apps/api "Test Files 37 passed (37); Tests 734 passed (734)". Las suites web fallan (e1-web "Unable to find role="list" and name "Estaciones""), deuda D-112. Exit code 1.
 - `npm audit --omit=dev`: found 0 vulnerabilities
-- `node scripts/estado.mjs cr2-tomar`: change cr2-tomar: spec INTACTO, tests INTACTO, QA SIN_VEREDICTO, intentos en rojo 0/3
-- Greps de seguridad: ver apartado SEGURIDAD
+- `node scripts/estado.mjs cr2-tomar`: change cr2-tomar: spec ROTO, tests INTACTO, QA APROBADO (DIFF CAMBIADO: revisar otra vez), intentos en rojo 0/3
+- `git diff fb329da..b5a3980 -- .claude scripts test/sistema apps/web package.json`: vacío
 
 ## SIN VERIFICAR
-- `npm test` no terminó la cadena: falla en los workspaces, por lo que `npm run test:sistema` no se ejecutó. La deuda previa de D-112 sobre repo.test.mjs ya figura allí.
-- El número exacto de fallos web (63 según D-112) no se pudo cotejar: la salida salió truncada. Asumo que son los mismos de D-112; solo lo vi en lectura-web y en e1-web.
-- Manejador de errores 500 (D-006) y límite de express.json: no leídos, el diff no los toca.
-- Un grep amplio de secretos sobre apps/ devolvió ruido del bundle apps/web/dist (minificado). Solo comprobé src.
+- `git diff main...HEAD` está vacío (rama fusionada), así que se revisó el rango fb329da..b5a3980 en su lugar.
+- La salida de `npm test` se truncó en las suites web; no cotejé el recuento exacto de 63 fallos de D-112 ni se ejecutó `npm run test:sistema` (la cadena se corta antes).
+- El estado "spec ROTO" de estado.mjs no se pudo contrastar con la spec archivada en el sello (el sello apunta a la ruta anterior al archivado). Comprobé a mano que las specs en openspec/changes/archive/2026-12-05-cr2-tomar/ coinciden con los 9 tests.
+- La guardia bloqueó `git diff main...HEAD --stat` en la primera llamada y se repitió sin la opción que la molestaba; no se esquivó nada.
