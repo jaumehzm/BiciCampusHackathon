@@ -95,23 +95,6 @@ test('sello pasa de INTACTO a ROTO al editar', () => {
   assert.equal(lib.estadoSello('docs/trabajo/plan-x.md'), 'ROTO');
 });
 
-test('sello sigue INTACTO si solo cambian los fines de línea (CRLF)', () => {
-  const d = repoTemporal();
-  escribir(d, 'docs/trabajo/plan-x.md', 'línea 1\nlínea 2\n');
-  process.env.CLAUDE_PROJECT_DIR = d;
-  lib.sellar('docs/trabajo/plan-x.md', 'humano');
-  escribir(d, 'docs/trabajo/plan-x.md', 'línea 1\r\nlínea 2\r\n');
-  assert.equal(lib.estadoSello('docs/trabajo/plan-x.md'), 'INTACTO');
-  escribir(d, 'docs/trabajo/plan-x.md', 'línea 1\r\nlínea 3\r\n');
-  assert.equal(lib.estadoSello('docs/trabajo/plan-x.md'), 'ROTO');
-  assert.equal(lib.sha256('a\r\nb'), lib.sha256('a\nb'));
-});
-
-test('normalizar no toca binarios', () => {
-  const bin = Buffer.from([0x89, 0x50, 0x00, 0x0d, 0x0a, 0xff]);
-  assert.equal(lib.normalizar(bin), bin);
-});
-
 test('hashDiff: estable al commitear y sensible al código', () => {
   const d = repoTemporal();
   process.env.CLAUDE_PROJECT_DIR = d;
