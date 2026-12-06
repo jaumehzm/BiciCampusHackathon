@@ -85,8 +85,24 @@ export function rebalanceo(db: Db) {
       if (!actual) throw new ErrorNegocio("NO_ENCONTRADO", "Tarea no encontrada");
       puedeCompletar(actual, usuario);
       // Los demás tipos llegan en changes posteriores.
-      if (actual.tipo !== "REPONER" || !actual.estacionId)
+      if ((actual.tipo !== "REPONER" && actual.tipo !== "RETIRAR") || !actual.estacionId)
         throw new ErrorNegocio("TRANSICION_INVALIDA", `No se puede completar una tarea ${actual.tipo}`);
+      if (actual.tipo === "RETIRAR") {
+        const c = z.object({ destinoId: z.string().min(1), vehiculoIds: z.array(z.string()) }).strict().safeParse(req.body);
+        if (!c.success) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Cuerpo no válido");
+        const capacidadDestino = leerEstacion(db, c.data.destinoId)?.capacidad ?? 0;
+        const presentesDestino = presentesEnActivas(db).filter((v) => v.estacionId === c.data.destinoId).length;
+        // Los vehículos deben estar en la estación de la tarea (origen de la retirada).
+        validarCompletarReponer(
+          actual,
+          usuario,
+          { origenId: actual.estacionId, vehiculoIds: c.data.vehiculoIds },
+          vehiculosPorId(db, c.data.vehiculoIds),
+          docksLibres(capacidadDestino, presentesDestino),
+        );
+        moverVehiculos(db, c.data.vehiculoIds, c.data.destinoId);
+        return completarTarea(db, id.data, req.now.toISOString());
+      }
       const cuerpo = z
         .object({ origenId: z.string().min(1), vehiculoIds: z.array(z.string()) })
         .safeParse(req.body);
