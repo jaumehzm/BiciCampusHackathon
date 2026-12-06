@@ -1,4 +1,5 @@
 import { ErrorNegocio } from "../errors.js";
+import { negocio } from "./negocio.js";
 
 const VENTANA_TOP3_MS = 168 * 60 * 60 * 1000; // [E4-PANEL]
 
@@ -22,6 +23,16 @@ export function calcularTop3(
     .map(([estacionId, n]) => ({ estacionId, salidas: n }))
     .sort((a, b) => b.salidas - a.salidas || a.estacionId.localeCompare(b.estacionId))
     .slice(0, 3);
+}
+
+// [CR2-W11] media de hechaEn - creadaEn en minutos hacia arriba, solo ventana móvil
+export function tiempoMedioResolucionMin(tareas: { creadaEn: string; hechaEn: string }[], now: Date): number {
+  const limite = now.getTime() - negocio.ventanaTiempoMedioTareasDias * 24 * 60 * 60 * 1000;
+  const ms = tareas
+    .filter((t) => new Date(t.hechaEn).getTime() > limite)
+    .map((t) => new Date(t.hechaEn).getTime() - new Date(t.creadaEn).getTime());
+  if (ms.length === 0) return 0;
+  return Math.ceil(ms.reduce((s, n) => s + n, 0) / ms.length / 60000);
 }
 
 // [E4-PANEL]

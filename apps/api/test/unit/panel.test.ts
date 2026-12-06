@@ -1,5 +1,24 @@
 import { describe, it, expect } from "vitest";
-import { calcularTop3, disponibilidadPct } from "../../src/domain/panel";
+import { calcularTop3, disponibilidadPct, tiempoMedioResolucionMin } from "../../src/domain/panel";
+
+describe("tiempoMedioResolucionMin", () => {
+  const now = new Date("2026-12-08T10:00:00+01:00");
+  it("excluye el límite exacto de 168 h, redondea hacia arriba y vacío da 0", () => {
+    expect(tiempoMedioResolucionMin([], now)).toBe(0);
+    expect(
+      tiempoMedioResolucionMin([{ creadaEn: "2026-12-01T09:00:00+01:00", hechaEn: "2026-12-01T10:00:00+01:00" }], now),
+    ).toBe(0);
+    expect(
+      tiempoMedioResolucionMin(
+        [
+          { creadaEn: "2026-12-07T09:00:00+01:00", hechaEn: "2026-12-07T09:30:00+01:00" },
+          { creadaEn: "2026-12-07T09:00:00+01:00", hechaEn: "2026-12-07T09:31:00+01:00" },
+        ],
+        now,
+      ),
+    ).toBe(31);
+  });
+});
 
 describe("disponibilidadPct", () => {
   it("redondea half-up a 1 decimal", () => {

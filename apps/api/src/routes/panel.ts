@@ -3,7 +3,7 @@ import type { Db } from "../db/conexion.js";
 import { rolDeUsuario } from "../db/incidencias-repo.js";
 import * as repo from "../db/panel-repo.js";
 import { diaNatural } from "../domain/incidencias.js";
-import { calcularTop3, disponibilidadPct, exigirGestor } from "../domain/panel.js";
+import { calcularTop3, disponibilidadPct, exigirGestor, tiempoMedioResolucionMin } from "../domain/panel.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function panel(db: Db) {
@@ -31,6 +31,8 @@ export function panel(db: Db) {
         nombre: nombres.get(t.estacionId) ?? "",
         salidas: t.salidas,
       })),
+      tareasAbiertas: repo.contarTareasAbiertas(db),
+      tiempoMedioResolucionMin: tiempoMedioResolucionMin(repo.tareasHechas(db), req.now),
     });
   });
 
