@@ -31,7 +31,7 @@ export function valoresSinEtiqueta(src) {
     if (!m) return;
     const valor = m[1].trim();
     if (!valor || /^\{$|^[A-Za-z_$][\w$<>,\s]*=\s*\{$|\{$|^\(|=>|^function\b/.test(valor)) return;
-    const etiquetas = [...comentario.matchAll(/\[([A-Z]+\d+-[RC]\d+)\]/g)].map((x) => x[1]);
+    const etiquetas = [...comentario.matchAll(/\[([A-Z]+\d+-[RCW]\d+)\]/g)].map((x) => x[1]);
     if (!etiquetas.length) sin.push(`línea ${i + 1}: ${linea.trim()}`);
     reglas.push(...etiquetas);
   });
