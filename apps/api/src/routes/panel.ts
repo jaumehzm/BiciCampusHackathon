@@ -3,7 +3,7 @@ import type { Db } from "../db/conexion.js";
 import { rolDeUsuario } from "../db/incidencias-repo.js";
 import * as repo from "../db/panel-repo.js";
 import { diaNatural } from "../domain/incidencias.js";
-import { calcularTop3, disponibilidadPct, exigirGestor } from "../domain/panel.js";
+import { calcularTop3, disponibilidadPct, exigirGestor, tiempoMedioResolucionMin } from "../domain/panel.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function panel(db: Db) {
@@ -26,6 +26,8 @@ export function panel(db: Db) {
         .filter((p) => p.estado === "FINALIZADO" && p.fin && diaNatural(new Date(p.fin)) === hoy)
         .reduce((s, p) => s + p.importeCent + p.recargoCent, 0),
       incidenciasAbiertas: repo.incidenciasAbiertas(db),
+      tareasAbiertas: repo.contarTareasAbiertas(db),
+      tiempoMedioResolucionMin: tiempoMedioResolucionMin(repo.tareasHechas(db), req.now),
       top3: calcularTop3(prestamos, req.now).map((t) => ({
         estacionId: t.estacionId,
         nombre: nombres.get(t.estacionId) ?? "",
