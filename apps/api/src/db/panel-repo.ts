@@ -31,19 +31,6 @@ export function incidenciasAbiertas(db: Db) {
     .get() as { total: number; grave: number; leve: number };
 }
 
-export function contarTareasAbiertas(db: Db): number {
-  const r = db.prepare("SELECT COUNT(*) AS n FROM tareas WHERE estado IN ('PENDIENTE','ASIGNADA')").get() as { n: number };
-  return r.n;
-}
-
-export function tareasHechas(db: Db) {
-  return db
-    .prepare(
-      "SELECT creada_en AS creadaEn, hecha_en AS hechaEn FROM tareas WHERE estado = 'HECHA' AND hecha_en IS NOT NULL",
-    )
-    .all() as { creadaEn: string; hechaEn: string }[];
-}
-
 export function nombresEstaciones(db: Db): Map<string, string> {
   const filas = db.prepare("SELECT id, nombre FROM estaciones").all() as { id: string; nombre: string }[];
   return new Map(filas.map((f) => [f.id, f.nombre]));
