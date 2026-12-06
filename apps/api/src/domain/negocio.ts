@@ -22,7 +22,7 @@ export const negocio = {
   descripcionMin: 5, // [E4-R1]
   descripcionMax: 200, // [E4-R1]
   incidenciasDiaMax: 5, // [E4-R4]
-  bateriaCompletaPct: 100, // [E4-R11]
+  bateriaCompletaPct: 100, // [E4-R11] [CR2-W8]
   recargoLibreCent: 100, // [CR1-C5]
   devolucionesLibresMax: 3, // [CR1-C6]
   ventanaDevolucionesLibresDias: 7, // [CR1-C6]
