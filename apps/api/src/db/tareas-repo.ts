@@ -57,7 +57,7 @@ const COLUMNAS_TAREA = `id, tipo, estacion_id AS estacionId, vehiculo_id AS vehi
 
 export function tareaPorId(db: Db, id: number) {
   return db.prepare(`SELECT ${COLUMNAS_TAREA} FROM tareas WHERE id = ?`).get(id) as
-    | { estado: string; tipo: string; estacionId: string | null; asignadaA: string | null }
+    | { estado: string; tipo: string; estacionId: string | null; vehiculoId: string | null; asignadaA: string | null }
     | undefined;
 }
 
