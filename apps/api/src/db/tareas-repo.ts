@@ -56,7 +56,19 @@ const COLUMNAS_TAREA = `id, tipo, estacion_id AS estacionId, vehiculo_id AS vehi
        asignada_a AS asignadaA, creada_en AS creadaEn`;
 
 export function tareaPorId(db: Db, id: number) {
-  return db.prepare(`SELECT ${COLUMNAS_TAREA} FROM tareas WHERE id = ?`).get(id) as { estado: string } | undefined;
+  return db.prepare(`SELECT ${COLUMNAS_TAREA} FROM tareas WHERE id = ?`).get(id) as
+    | { estado: string; tipo: string; estacionId: string | null; asignadaA: string | null }
+    | undefined;
+}
+
+export function moverVehiculos(db: Db, ids: string[], estacionId: string): void {
+  const upd = db.prepare(`UPDATE vehiculos SET estacion_id = ?, zona_id = NULL WHERE id = ?`);
+  for (const id of ids) upd.run(estacionId, id);
+}
+
+export function completarTarea(db: Db, id: number, ahoraISO: string) {
+  db.prepare(`UPDATE tareas SET estado = 'HECHA', hecha_en = ? WHERE id = ? AND estado = 'ASIGNADA'`).run(ahoraISO, id);
+  return db.prepare(`SELECT ${COLUMNAS_TAREA}, hecha_en AS hechaEn FROM tareas WHERE id = ?`).get(id);
 }
 
 /** Solo estado ASIGNADA (una HECHA libera cupo) [CR2-W7]. */
