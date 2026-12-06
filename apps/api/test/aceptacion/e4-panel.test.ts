@@ -121,6 +121,8 @@ describe('e4-panel', () => {
       ingresosHoy: 0,
       incidenciasAbiertas: { total: 1, grave: 1, leve: 0 },
       top3: [],
+      tareasAbiertas: 0,
+      tiempoMedioResolucionMin: 0,
     });
   });
   it('[US-60] CA4 [E4-PANEL] disponibilidad 98,7 % tras desbloquear B-001', async () => {

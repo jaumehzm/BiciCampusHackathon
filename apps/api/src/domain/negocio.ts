@@ -31,4 +31,5 @@ export const negocio = {
   umbralRetirarPct: 10, // [CR2-W3]
   objetivoRetirarPct: 25, // [CR2-W3]
   tareasAsignadasMax: 3, // [CR2-W7]
+  ventanaTiempoMedioTareasDias: 7, // [CR2-W11]
 } as const;
