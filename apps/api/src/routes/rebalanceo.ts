@@ -1,10 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
-import { estacionesActivas } from "../db/consultas.js";
+import { estacionesActivas, leerEstacion } from "../db/consultas.js";
+import { docksLibres } from "../domain/estaciones.js";
 import type { Db } from "../db/conexion.js";
 import {
   asignarTarea,
   cancelarTarea,
+  completarTarea,
+  moverVehiculos,
   contarAsignadas,
   fueraDeEstacion,
   tareaPorId,
@@ -17,7 +20,7 @@ import {
 import { rolDeUsuario } from "../db/incidencias-repo.js";
 import { exigirOperario } from "../domain/incidencias.js";
 import { dentroDeHorario } from "../domain/prestamos.js";
-import { filtrarNuevas, ordenarCola, planificarTareas, puedeTomar, tareasACancelar } from "../domain/rebalanceo.js";
+import { filtrarNuevas, ordenarCola, planificarTareas, puedeCompletar, puedeTomar, tareasACancelar, validarCompletarReponer } from "../domain/rebalanceo.js";
 import { ErrorNegocio } from "../errors.js";
 
 export function rebalanceo(db: Db) {
@@ -67,6 +70,39 @@ export function rebalanceo(db: Db) {
       if (!actual) throw new ErrorNegocio("NO_ENCONTRADO", "Tarea no encontrada");
       puedeTomar(actual.estado, contarAsignadas(db, usuario));
       return asignarTarea(db, id.data, usuario);
+    })();
+    res.json(tarea);
+  });
+
+  router.post("/tareas/:id/completar", (req, res) => {
+    if (!req.usuario) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Usuario no válido");
+    const usuario = req.usuario;
+    exigirOperario(rolDeUsuario(db, usuario));
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!id.success) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Id de tarea no válido");
+    const tarea = db.transaction(() => {
+      const actual = tareaPorId(db, id.data);
+      if (!actual) throw new ErrorNegocio("NO_ENCONTRADO", "Tarea no encontrada");
+      puedeCompletar(actual, usuario);
+      // Los demás tipos llegan en changes posteriores.
+      if (actual.tipo !== "REPONER" || !actual.estacionId)
+        throw new ErrorNegocio("TRANSICION_INVALIDA", `No se puede completar una tarea ${actual.tipo}`);
+      const cuerpo = z
+        .object({ origenId: z.string().min(1), vehiculoIds: z.array(z.string()) })
+        .safeParse(req.body);
+      if (!cuerpo.success) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Cuerpo no válido");
+      const destino = actual.estacionId;
+      const capacidad = leerEstacion(db, destino)?.capacidad ?? 0;
+      const presentes = presentesEnActivas(db).filter((v) => v.estacionId === destino).length;
+      validarCompletarReponer(
+        actual,
+        usuario,
+        cuerpo.data,
+        vehiculosPorId(db, cuerpo.data.vehiculoIds),
+        docksLibres(capacidad, presentes),
+      );
+      moverVehiculos(db, cuerpo.data.vehiculoIds, destino);
+      return completarTarea(db, id.data, req.now.toISOString());
     })();
     res.json(tarea);
   });

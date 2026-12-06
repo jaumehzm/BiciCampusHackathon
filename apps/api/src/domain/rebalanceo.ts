@@ -10,6 +10,29 @@ export function puedeTomar(estado: string, asignadasDelOperario: number): void {
     throw new ErrorNegocio("CUPO_OPERARIO", "Has alcanzado el máximo de tareas asignadas");
 }
 
+/** Completar REPONER [CR2-W8] [CR2-W9]: estado, titular, lista no vacía, vehículos DISPONIBLES en el origen y docks libres. */
+export function puedeCompletar(tarea: { estado: string; asignadaA: string | null }, usuario: string): void {
+  if (tarea.estado !== "ASIGNADA") throw new ErrorNegocio("TRANSICION_INVALIDA", `No se puede completar una tarea ${tarea.estado}`);
+  if (tarea.asignadaA !== usuario) throw new ErrorNegocio("ROL_NO_AUTORIZADO", "La tarea está asignada a otro operario");
+}
+
+export function validarCompletarReponer(
+  tarea: { estado: string; asignadaA: string | null },
+  usuario: string,
+  cuerpo: { origenId: string; vehiculoIds: string[] },
+  vehiculos: { id: string; estado: string; estacionId: string | null }[],
+  docksLibresDestino: number,
+): void {
+  puedeCompletar(tarea, usuario);
+  if (cuerpo.vehiculoIds.length === 0) throw new ErrorNegocio("VEHICULOS_INSUFICIENTES", "Indica al menos un vehículo");
+  const validos = cuerpo.vehiculoIds.every((id) => {
+    const v = vehiculos.find((x) => x.id === id);
+    return v && v.estado === "DISPONIBLE" && v.estacionId === cuerpo.origenId;
+  });
+  if (!validos) throw new ErrorNegocio("VEHICULO_NO_DISPONIBLE", "Algún vehículo no está disponible en el origen");
+  if (docksLibresDestino < cuerpo.vehiculoIds.length) throw new ErrorNegocio("ESTACION_LLENA", "La estación no tiene docks libres suficientes");
+}
+
 export type TareaNueva = {
   tipo: "REPONER" | "RETIRAR" | "RECARGAR" | "RECOGER";
   estacionId: string | null;
