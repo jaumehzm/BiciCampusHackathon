@@ -41,7 +41,7 @@ test('cada Scenario de openspec/specs tiene un it() con el mismo título', () =>
 });
 
 test('no queda ningún PENDIENTE en los tests', () => {
-  const con = ficherosTests().filter((f) => /PENDIENTE/.test(leer(f)));
+  const con = ficherosTests().filter((f) => /\.todo\(|\/\/\s*PENDIENTE:/.test(leer(f)));
   assert.deepEqual(con, [], `tests con PENDIENTE: ${con.join(', ')}`);
 });
 
