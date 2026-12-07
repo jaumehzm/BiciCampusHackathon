@@ -23,10 +23,11 @@ nav { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: v
   text-decoration: none;
   font: 600 16px var(--display);
 }
-@media (max-width: 400px) {
-  .barra { gap: 8px; padding: 6px 6px 6px 12px; }
+.pestana { white-space: nowrap; }
+@media (max-width: 1000px) {
+  .barra { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 8px 8px 12px; }
   .marca { font-size: 17px; }
-  nav { gap: 2px; padding: 3px; }
+  nav { width: 100%; justify-content: space-between; gap: 2px; padding: 3px; }
   .pestana { padding: 8px 10px; font-size: 14px; }
 }
 .pestana[aria-current="page"] { background: var(--blanco); color: var(--tinta); box-shadow: var(--sombra-pildora); }
