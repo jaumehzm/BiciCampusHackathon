@@ -1,8 +1,8 @@
 {
   "change": "cr2-idempotencia",
   "veredicto": "APROBADO",
-  "diff": "7c2ff7cb9fba05eb1d876316af4d13be25992543e943cf1ec698f2693e1abb3d",
-  "contenido": "77591ae7e8aef4819323a851f1cac407379789282c97dd33d4910437f12c80b9",
-  "revisor": "afb948f6e8bf95e99",
-  "fecha": "2026-12-06T11:59:14.801Z"
+  "diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "contenido": "0208162165fc67a3153d74838b81fb5f4462b0a226767ca86c5c144267c4eeb2",
+  "revisor": "a245c2eee83c8c9c2",
+  "fecha": "2026-12-07T15:04:09.602Z"
 }

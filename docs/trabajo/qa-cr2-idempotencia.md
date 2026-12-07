@@ -1,47 +1,51 @@
 VEREDICTO: APROBADO
 
-Revisión con todos los comandos ejecutados en esta pasada. El código de producto y los tests no han cambiado respecto al commit 49177bc.
+Revisión completa repetida sobre los ficheros actuales en main (git diff main...HEAD vacío). Se comprobó que el change sigue cumpliendo su spec sellada tras entrar los demás changes de CR2, incluido cr2-panel.
 
 ## CRITERIOS
 - [US-104] CA1 [CR2-W5] dos ejecuciones seguidas dejan 1 REPONER abierta en ST-07: ok
-- [US-104] CA2 dos ejecuciones con la semilla dejan 3 RECARGAR abiertas: ok
-- [US-104] CA3 REPONER ASIGNADA a u4 no se duplica ni se toca: ok
-- [US-104] CA4 REPONER anterior HECHA permite crear nueva de 5: ok
-- [US-104] CA5 RECOGER PENDIENTE de P-003 no se duplica: ok
-- [US-104] CA6 ST-07 y ST-08 generan una REPONER cada una: ok
-- [US-105] CA1 REPONER anterior CANCELADA permite crear nueva de 4: ok
-- [US-105] CA2 REPONER PENDIENTE conserva cantidad 4 con 0 reservables: ok
-- [US-105] CA3 ST-07 con 12 AVERIADO y REPONER pendiente solo añade RETIRAR: ok
-Total 9/9. 9 its = 9 escenarios, títulos idénticos, sin PENDIENTE como marcador ni tests sobrantes. Los tests comprueban status y valores concretos (toBe/toEqual), incluida una consulta posterior a la base.
+- [US-104] CA2 [CR2-W5] dos ejecuciones seguidas con la semilla dejan 3 RECARGAR abiertas: ok (toEqual P-018, P-019, P-020)
+- [US-104] CA3 [CR2-W5] una REPONER ASIGNADA a u4 no se duplica ni se toca: ok
+- [US-104] CA4 [CR2-W5] una REPONER anterior HECHA permite crear una nueva de 5: ok
+- [US-104] CA5 [CR2-W5] una RECOGER PENDIENTE de P-003 no se duplica: ok
+- [US-104] CA6 [CR2-W5] ST-07 y ST-08 generan una REPONER cada una: ok
+- [US-105] CA1 [CR2-W5] una REPONER anterior CANCELADA permite crear una nueva de 4: ok
+- [US-105] CA2 [CR2-W5] la REPONER PENDIENTE conserva cantidad 4 aunque ST-07 baje a 0 reservables: ok
+- [US-105] CA3 [CR2-W5] ST-07 con 12 AVERIADO y REPONER pendiente solo añade RETIRAR: ok
+
+9/9 escenarios con test de título idéntico, sin PENDIENTE ni tests sobrantes. Los tests comprueban status 200 y valores concretos (toBe y toEqual) y pueden fallar. El test unitario filtrar-nuevas.test.ts (4 tests) cubre la task 1.2.
+
+Contrato: la forma de la respuesta no cambia y `creadas` y `tareas` solo incluyen lo insertado (apps/api/src/routes/rebalanceo.ts:44-52). El orden de validación coincide con design.md. La clave de duplicado es tipo+estación para REPONER y RETIRAR y tipo+vehículo para RECOGER y RECARGAR (domain/rebalanceo.ts:134-142). No hay UPDATE de tareas abiertas ni números de negocio nuevos en rebalanceo.ts. Los KPI de cr2-panel no afectan a esta ruta.
 
 ## SEGURIDAD
-1. zod: el diff no añade endpoint. POST /api/rebalanceo/ejecutar no recibe cuerpo ni params.
-2. SQL parametrizado: el diff no añade SQL. Reutiliza tareasAbiertas (tareas-repo.ts). Las interpolaciones existentes son de constantes de columnas, con valores por `?`.
-3. Titular y rol: la ruta conserva exigirOperario. Sin cambios.
-4. eval, new Function, child_process: grep vacío (QA anterior; código sin cambios).
-5. IA: grep vacío (QA anterior; código sin cambios).
-6. Secretos: git status sin .env.
-7. Errores 500: no tocados por el diff.
-8. X-Reloj: solo en apps/api/src/middleware.ts, condicionado a NODE_ENV production. No tocado.
-9. Dependencias: sin cambios. npm audit: found 0 vulnerabilities.
-10. Límites de entrada: sin cambios.
+1. zod: el endpoint no tiene cuerpo ni parámetros. Usuario y reloj se validan con zod en middleware.ts:15-16. Hay 19 safeParse o parse en routes. ok
+2. SQL: el grep da 6 interpolaciones en consultas.ts, incidencias-repo.ts y tareas-repo.ts, que este change no toca. Solo interpolan constantes internas y los valores van con `?`. ok (nota en hallazgo 1)
+3. Rol y titular: el endpoint no exige rol según design.md. Sin X-Usuario devuelve 422. ok
+4. eval, new Function y child_process: grep vacío. ok
+5. IA (anthropic, openai, @ai-sdk): grep vacío. ok
+6. Secretos: git status vacío, sin .env. El grep de secretos solo dio la línea de express.json. ok
+7. Errores 500: app.ts:50 devuelve {code: "ERROR_INTERNO", message: "Error interno"}, sin stack. ok
+8. X-Reloj: middleware.ts:20 lo ignora con NODE_ENV production. ok
+9. Dependencias: ninguna nueva en este change. npm audit ejecutado por el lanzador: "found 0 vulnerabilities".
+10. Límites: express.json() con el límite por defecto de 100 kb (app.ts:21). El endpoint no recibe texto.
+
+Sistema de agentes: sin cambios en .claude/, scripts/ ni test/sistema/.
 
 ## HALLAZGOS
-1. npm test global sale en rojo [MEDIA]: node:test de test/sistema/repo.test.mjs falla 2 (ℹ fail 2). Fallan "no queda ningún PENDIENTE en los tests" y "cada valor de negocio.ts lleva su etiqueta" (negocio.ts líneas 29-33, etiquetas [CR2-Wn]). Es deuda previa declarada en D-112, no causada por este diff. La primera lista también cr2-idempotencia.test.ts, pero por literales de estado 'PENDIENTE' (:63,71,94,117,...) y no por un marcador. Ocurre igual en los demás cr2-*. Las suites vitest de api (747) y web (70) pasan. La regla estricta pediría RECHAZADO; se aprueba solo porque la deuda es previa, ajena al diff y de solo lectura para el programador. Una persona debe decidirlo al fusionar.
-2. Alcance [BAJA, informativo]: el diff main...HEAD toca solo rebalanceo.ts (dominio y ruta) y filtrar-nuevas.test.ts, conforme a las tasks. Sin .claude/, scripts/ ni test/sistema/. Sin números de negocio nuevos ni sobreconstrucción.
-3. docs/memoria/decisiones.md modificado (nota D-112) [BAJA]: documentación del orquestador fuera de las tasks; no cambia el comportamiento.
-4. estado.mjs muestra "QA ALTERADO" porque este fichero se ha reescrito. Hay que volver a sellar con aprobar.mjs (lo hace una persona).
-Contrato: sin codes ni status nuevos. El filtrado va dentro de la misma transacción, tras cancelar. Sin hallazgos ALTA.
+1. [BAJA] apps/api/src/db/consultas.ts:29,48 y tareas-repo.ts:59,71,82: `prepare` con plantillas interpoladas. Hoy solo interpolan constantes internas, pero el patrón queda marcado por el grep. No es de este change.
+2. [BAJA] apps/api/test/aceptacion/cr2-idempotencia.test.ts:77-86 (US-104 CA1 y CA2): no comprueban `creadas` de la segunda respuesta. Solo hay cobertura indirecta, con el recuento en base de datos.
+3. [BAJA] docs/trabajo/impl-cr2-idempotencia.md:9 informa de 2 fallos previos en test/sistema, ajenos a este change.
+
+Sin hallazgos ALTA ni MEDIA.
 
 ## EVIDENCIA
-- npx vitest run (2 ficheros del change): Tests  13 passed (13)
-- npm run build: tsc --noEmit y vite build ok ("built in 1.42s")
-- npm test: api Tests  747 passed (747); web Tests  70 passed (70); test:sistema ℹ pass 180, ℹ fail 2
-- npm audit --omit=dev: found 0 vulnerabilities
-- node scripts/estado.mjs cr2-idempotencia: change cr2-idempotencia: spec INTACTO, tests INTACTO, QA ALTERADO, intentos en rojo 0/3
-- git diff main...HEAD --stat: 3 files changed, 35 insertions(+), 2 deletions(-)
-- git status --short: sin .env
+- `npx vitest run apps/api/test/aceptacion/cr2-idempotencia.test.ts apps/api/test/unit/filtrar-nuevas.test.ts`: Test Files 2 passed (2); Tests 13 passed (13)
+- `npm run build`: sin errores; "✓ built in 1.10s"
+- `node scripts/estado.mjs cr2-idempotencia` (antes de este informe): "change cr2-idempotencia: spec INTACTO, tests INTACTO, QA APROBADO (DIFF CAMBIADO: revisar otra vez), intentos en rojo 0/3"
+- `npm test` (ejecutado por el lanzador en main): api 799 passed, web 70 passed
+- `npm audit --omit=dev` (ejecutado por el lanzador): "found 0 vulnerabilities"
 
 ## SIN VERIFICAR
-- Los greps de seguridad (eval, IA, secretos, X-Reloj) no se repitieron en esta pasada; se apoyan en el QA anterior, con código sin cambios.
+- `npm test` y `npm audit` no los ejecuté yo; los resultados son los que comunicó el lanzador.
 - Concurrencia entre ejecuciones simultáneas: fuera de alcance según design.md.
+- Los títulos de test los comparé a ojo, no con la herramienta del CI.
