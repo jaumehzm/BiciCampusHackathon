@@ -1,48 +1,49 @@
 VEREDICTO: APROBADO
 
-Motivo: los 8 escenarios tienen test idéntico y en verde. build, npm test (api 771, web 70, test:sistema 182/182), npm audit y estado.mjs (spec y tests INTACTO) están en orden. El hallazgo ALTA del QA anterior (test:sistema en rojo) está resuelto con la PR #16 ya integrada en la rama.
+Change: cr2-completar-retirar (modo cr). Revisión completa repetida sobre los ficheros actuales de main (git diff main...HEAD vacío).
 
 ## CRITERIOS
-- [US-114] CA1 [CR2-W8] u4 completa RETIRAR de ST-02 con 3 bicis hacia ST-05: ok (200, HECHA, presentes 10/11, B-011 DISPONIBLE)
-- [US-114] CA2 [CR2-W8] ST-04 con 2 docks libres no admite 3 bicis: ok (409 ESTACION_LLENA, ASIGNADA, 13/10)
+- [US-114] CA1 [CR2-W8] u4 completa RETIRAR de ST-02 con 3 bicis hacia ST-05: ok (200, HECHA en respuesta y BD, ST-02=10, ST-05=11, B-011 DISPONIBLE en ST-05)
+- [US-114] CA2 [CR2-W8] ST-04 con 2 docks libres no admite 3 bicis: ok (409 ESTACION_LLENA, ASIGNADA, presentes 13 y 10)
 - [US-114] CA4 [CR2-W9] ST-04 con 3 docks libres admite 3 bicis (límite): ok (200, HECHA, ST-04=12)
 - [US-114] CA5 [CR2-W9] ST-04 con 10 presentes no admite 3 bicis: ok (409 ESTACION_LLENA, ASIGNADA, ST-04=10)
 - [US-114] CA3 [CR2-W9] completar RETIRAR sin vehículos da VEHICULOS_INSUFICIENTES: ok (409, ASIGNADA)
-- [US-114] CA6 [CR2-W8] B-060 AVERIADO no se puede retirar de ST-08: ok (409 VEHICULO_NO_DISPONIBLE, B-060 AVERIADO)
-- [US-114] CA7 [CR2-W8] B-011 RESERVADO por u1 no se puede retirar de ST-02: ok (409, B-011 RESERVADO)
-- [US-114] CA8 [CR2-W8] B-001 de ST-01 no está en ST-02: ok (409 VEHICULO_NO_DISPONIBLE, B-001 sigue en ST-01)
-Resumen: 8/8. Títulos idénticos, sin PENDIENTE, sin tests sobrantes. Cada test comprueba status, code y estado posterior con consulta a la base de datos; ninguno es tautológico.
+- [US-114] CA6 [CR2-W8] B-060 AVERIADO no se puede retirar de ST-08: ok (409 VEHICULO_NO_DISPONIBLE, B-060 sigue AVERIADO en ST-08)
+- [US-114] CA7 [CR2-W8] B-011 RESERVADO por u1 no se puede retirar de ST-02: ok (409, B-011 sigue RESERVADO en ST-02)
+- [US-114] CA8 [CR2-W8] B-001 de ST-01 no está en ST-02: ok (409, B-001 sigue DISPONIBLE en ST-01)
+
+Trazabilidad: 8 escenarios, 8 it con título idéntico, sin PENDIENTE ni sobrantes. Cada test comprueba status, code, estado de la tarea en BD y valores con toBe/toEqual, así que puede fallar.
+
+Contrato: codes literales del catálogo, sin codes nuevos. El orden de design.md se cumple (rol, id/404, puedeCompletar, cuerpo zod strict 422, lista vacía, VEHICULO_NO_DISPONIBLE, ESTACION_LLENA). Todo va en db.transaction. Decisiones D-094, D-095, D-090, D-007, D-013, D-097 y D-113 respetadas. No hay números de negocio en rebalanceo.ts: los docks salen de docksLibres. Con cr2-panel en main, la rama RETIRAR sigue en verde.
 
 ## SEGURIDAD
-1. zod: apps/api/src/routes/rebalanceo.ts:66, :81 (id), :91 (cuerpo RETIRAR, strict) y :108. ok
-2. SQL parametrizado: el diff no añade SQL (solo reutiliza helpers existentes). Revisado en el informe anterior, sin cambios. ok
-3. Rol y titular: puedeCompletar (rebalanceo.ts:86) precede a la rama RETIRAR; los casos ROL_NO_AUTORIZADO y titular los cubre cr2-completar-reponer, en verde. ok
-4. eval, new Function, child_process: Grep en apps/api/src sin coincidencias. ok
-5. IA en el producto: sin coincidencias. ok
-6. Secretos: Grep de api key, secret y password sin coincidencias; git status inicial limpio, sin .env. ok
-7. 500 sin detalles: apps/api/src/app.ts:50 devuelve solo { code: "ERROR_INTERNO", message: "Error interno" }. ok
-8. X-Reloj: middleware.ts:19-25; condicionado a NODE_ENV production (verificado en el QA anterior, el diff no toca middleware). ok
-9. npm audit --omit=dev: found 0 vulnerabilities; el diff no añade dependencias. ok
-10. Límites de entrada: app.ts:21 usa express.json() sin límite explícito (por defecto 100kb de body-parser). El change no añade textos libres. Sin hallazgo nuevo.
+1. zod: id con z.coerce...safeParse y cuerpo con .strict().safeParse (rebalanceo.ts:82 y 109). ok.
+2. SQL parametrizado: el grep da 6 coincidencias (consultas.ts:29,48; incidencias-repo.ts:63; tareas-repo.ts:59,71,82). Todas interpolan solo constantes internas y los valores van con `?`. ok.
+3. Titular y rol: exigirOperario y puedeCompletar en el código, compartido con REPONER. No hay test propio de RETIRAR para ROL_NO_AUTORIZADO o TRANSICION_INVALIDA, porque la spec no los pide.
+4. eval, new Function, child_process: grep vacío.
+5. IA en el producto: grep vacío.
+6. Secretos: git status vacío y grep de secretos vacío.
+7. Errores 500: no inspeccionado (ver SIN VERIFICAR).
+8. X-Reloj: middleware.ts:20 lo ignora si NODE_ENV es production. ok.
+9. npm audit --omit=dev (ejecutado por el coordinador en main): found 0 vulnerabilities. Sin dependencias nuevas.
+10. Límites de entrada: sin cambios en express.json y sin textos con longitud en este endpoint.
 
 ## HALLAZGOS
-1. [BAJA, vigente] rebalanceo.ts:96 reutiliza validarCompletarReponer con origenId = estación de la tarea; el nombre ya no refleja que sirve a RETIRAR. design.md lo permite.
-2. [BAJA, vigente] rebalanceo.ts:93: un destinoId inexistente da capacidad 0 y responde ESTACION_LLENA; un destino igual al origen no se rechaza. design.md lo deja fuera de alcance. Anotar para un change posterior.
-3. [BAJA, vigente] Task 1.2 (test unitario) no realizada, como declara el impl. La aceptación cubre los límites.
-4. [BAJA] Alcance: el diff contra main incluye test/sistema/_repo.mjs y test/sistema/repo.test.mjs (sistema de agentes). Es el arreglo de la PR #16 ya fusionada en main, que llega a la rama por la actualización dacc446; no es obra de este change. Si main ya los tiene, el diff definitivo no los mostrará. Anotado por la regla de alcance.
-5. [BAJA] El diff incluye ficheros de aprobaciones y del QA anterior (docs/aprobaciones/*, docs/trabajo/qa-*.md) que son artefactos del flujo, no de producto.
-Estado de BAJA del QA anterior: el hallazgo 1 (ALTA, test:sistema) queda RESUELTO; los antiguos 2, 3 y 4 siguen vigentes (arriba 1, 2 y 3).
+1. apps/api/src/routes/rebalanceo.ts:108-123 [BAJA] La rama RETIRAR reutiliza validarCompletarReponer pasando la estación de la tarea como origenId. Es legal según design.md, pero el nombre es engañoso.
+2. openspec/changes/cr2-completar-retirar/tasks.md:3 [BAJA] La task 1.2 (test unitario) sigue sin marcar. La aceptación cubre los límites de docks.
+3. apps/api/src/routes/rebalanceo.ts:99-107 [BAJA] La cadena de ifs mezcla RECOGER, RECARGAR, REPONER y RETIRAR. Funciona, pero es poco clara.
+Sin hallazgos ALTA ni MEDIA. El diff está vacío, sin cambios del sistema de agentes.
 
 ## EVIDENCIA
-- npx vitest run apps/api/test/aceptacion/cr2-completar-retirar.test.ts -> Tests  8 passed (8)
-- npm run build -> vite: "✓ built in 601ms" (tsc --noEmit sin errores)
-- npm test -> api: Tests  771 passed (771); web: Tests  70 passed (70); test:sistema: ℹ tests 182, ℹ pass 182, ℹ fail 0
-- npm audit --omit=dev -> found 0 vulnerabilities
-- node scripts/estado.mjs cr2-completar-retirar -> change cr2-completar-retirar: spec INTACTO, tests INTACTO, QA RECHAZADO (DIFF CAMBIADO: revisar otra vez), intentos en rojo 0/3 (el QA RECHAZADO es el informe anterior; este lo sustituye)
-- Grep eval/Function/child_process/IA/secretos en apps/api/src -> sin coincidencias
-- Grep X-Reloj en apps/api/src -> middleware.ts:19 y :25
+- npx vitest run apps/api/test/aceptacion/cr2-completar-retirar.test.ts: Tests  8 passed (8)
+- npm run build: ✓ built in 1.37s
+- node scripts/estado.mjs cr2-completar-retirar (antes de este informe): spec INTACTO, tests INTACTO, QA APROBADO (DIFF CAMBIADO: revisar otra vez), intentos en rojo 0/3
+- npm test (ejecutado por el coordinador en main): api 799 passed, web 70 passed
+- npm audit --omit=dev (ejecutado por el coordinador en main): found 0 vulnerabilities
+- git status --short: vacío
 
 ## SIN VERIFICAR
-- npm test se ejecutó como un solo comando (incluye test:sistema y api); no se ejecutó test:sistema por separado, pero su resultado completo aparece dentro.
-- No volví a abrir el condicional NODE_ENV de middleware.ts:20 ni los repos SQL en esta pasada; me apoyo en la revisión anterior porque el diff no los toca.
-- El sello no se comprueba: lo hace una persona con node scripts/aprobar.mjs.
+- npm test y npm audit los ejecutó el coordinador, no yo. Los fallos de test:sistema que declara el implementador no los comprobé.
+- ROL_NO_AUTORIZADO y TRANSICION_INVALIDA de RETIRAR: sin test propio.
+- Manejador global de errores 500 (D-006) y límite de express.json: no inspeccionados, fuera del alcance del change.
+- KPI de GET /api/panel: no ejercitados.
