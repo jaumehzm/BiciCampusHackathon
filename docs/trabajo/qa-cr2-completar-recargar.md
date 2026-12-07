@@ -1,10 +1,9 @@
 VEREDICTO: APROBADO
 
-# QA cr2-completar-recargar
+Revisión repetida sobre el código actual de main (rama cr2-completar-recargar, mismo commit que main). Ficheros del change revisados: apps/api/src/routes/rebalanceo.ts, apps/api/src/domain/negocio.ts y apps/api/src/db/incidencias-repo.ts.
 
 ## CRITERIOS
-Spec: 11 escenarios, 11 tests con título idéntico, sin PENDIENTE, sin tests sobrantes. Cada test comprueba status, code y valores (toBe/toEqual sobre campos concretos, más consulta SQL posterior del estado).
-- [US-116] CA1 [CR2-W8] u4 completa RECARGAR de P-018 y la batería queda en 100: ok (200, estado HECHA, P-018 DISPONIBLE, bateria 100, ST-07)
+- [US-116] CA1 [CR2-W8] u4 completa RECARGAR de P-018 y la batería queda en 100: ok
 - [US-116] CA2 [CR2-W8] u1 USUARIO no puede completar una tarea: ok
 - [US-116] CA3 [CR2-W8] u5 GESTOR no puede completar una tarea: ok
 - [US-116] CA8 [CR2-W8] u1 con lista vacía recibe ROL_NO_AUTORIZADO antes que VEHICULOS_INSUFICIENTES: ok
@@ -16,32 +15,36 @@ Spec: 11 escenarios, 11 tests con título idéntico, sin PENDIENTE, sin tests so
 - [US-117] CA2 [E1-R6] P-017 con batería 20 (límite) es reservable: ok
 - [US-117] CA3 [E1-R6] P-018 recargado con batería 100 vuelve a ser reservable: ok
 
+Hay 11 escenarios y 11 tests con el título idéntico. No hay PENDIENTE ni tests sobrantes. Cada test comprueba status, code y valores con toBe o toEqual. Ninguno puede pasar en vacío. El test pasa 11/11 contra el código actual, que incluye cr2-panel. panel.ts no toca RECARGAR ni batería.
+
 ## SEGURIDAD
-1. zod en endpoints: ok. `grep -rnE 'safeParse|\.parse\(' apps/api/src/routes/rebalanceo.ts` da el id con z.coerce...safeParse (líneas 67, 82). La rama RECARGAR no valida cuerpo, según design.md, que dice que se ignora.
-2. SQL parametrizado: ok. El grep solo devuelve interpolaciones de listas de columnas constantes (consultas.ts, incidencias-repo.ts, tareas-repo.ts). Ninguna interpola entrada del usuario. La UPDATE de recargarBateria usa parámetros.
-3. Titular y rol: ok. CA2, CA3, CA4 y CA8 están en verde (ROL_NO_AUTORIZADO). El código común (exigirOperario, puedeCompletar) va antes de la rama RECARGAR.
-4. eval, new Function, child_process: vacío.
-5. IA en el producto: vacío.
-6. Secretos: grep de api_key, secret y password vacío. git status no muestra ningún .env.
-7. Errores 500: app.ts:50 devuelve `{code:"ERROR_INTERNO", message:"Error interno"}` sin stack ni message interno.
+1. zod: el id se valida con z.coerce.number().int().positive().safeParse (rebalanceo.ts:82). La rama RECARGAR no lee cuerpo, como pide design.md.
+2. SQL parametrizado: el grep solo encuentra interpolaciones de listas de columnas constantes. Los valores van con `?` (incidencias-repo.ts:86).
+3. Rol y titular: exigirOperario (rebalanceo.ts:81) y puedeCompletar (rebalanceo.ts:87). Los tests CA2 a CA8 están en verde.
+4. Sin eval, new Function ni child_process: el grep sale vacío.
+5. Sin IA en el producto: el grep sale vacío.
+6. Sin secretos ni .env: git status --short salió vacío.
+7. Errores 500: app.ts:50 devuelve {code:"ERROR_INTERNO", message:"Error interno"}, sin stack.
 8. X-Reloj: middleware.ts:20 lo ignora si NODE_ENV es production.
-9. npm audit --omit=dev: 0 vulnerabilidades. No hay dependencias nuevas en el diff.
-10. Límites de entrada: express.json() sin límite explícito (app.ts:21), así que se aplica el valor por defecto de 100kb. No afecta a este change.
+9. Dependencias: npm audit --omit=dev da "found 0 vulnerabilities" (ejecutado por el coordinador). No hay dependencias nuevas.
+10. Límites de entrada: no comprobados (ver SIN VERIFICAR). El change no añade campos de texto.
 
 ## HALLAZGOS
-1. apps/api/src/routes/rebalanceo.ts:99-104 [BAJA]: la rama RECARGAR solo comprueba que el vehículo exista. No comprueba que la tarea tenga estacion_id ni que el vehículo sea un patinete DISPONIBLE. Es el supuesto documentado en design.md y no hay escenario que lo cubra, así que solo se anota. `recargarBateria` ya limita el UPDATE a ids P-%, por lo que una RECARGAR con un vehículo no patinete completaría la tarea sin cambiar nada.
-2. Alcance: el diff solo toca rebalanceo.ts y la etiqueta de negocio.ts, conforme a tasks 1.1 a 1.4. No hay cambios de .claude/, scripts/ ni test/sistema/. Ninguna sobreconstrucción.
-3. Parámetros: no hay números de negocio nuevos en la lógica. El valor 100 sale de negocio.bateriaCompletaPct.
+1. [BAJA] apps/api/src/routes/rebalanceo.ts:99-104. La rama RECARGAR no comprueba que el vehículo sea un patinete DISPONIBLE con batería baja. design.md lo declara supuesto sin escenario.
+2. [BAJA] apps/api/src/routes/rebalanceo.ts:105. El comentario "Los demás tipos llegan en changes posteriores" quedó obsoleto.
+
+No hay hallazgos ALTA ni MEDIA. El diff está vacío, así que no hay cambios del sistema de agentes mezclados. Los parámetros salen de negocio.ts y la etiqueta [CR2-W8] está en negocio.ts:25.
 
 ## EVIDENCIA
-- `npx vitest run apps/api/test/aceptacion/cr2-completar-recargar.test.ts`: Tests 11 passed (11)
-- `npm run build`: sin errores (tsc --noEmit y vite build: built in 578ms)
-- `npm test`: api Tests 790 passed (790); web Tests 70 passed (70); test:sistema pass 182, fail 0
-- `npm audit --omit=dev`: found 0 vulnerabilities
-- `node scripts/estado.mjs cr2-completar-recargar`: change cr2-completar-recargar: spec INTACTO, tests INTACTO, QA SIN_VEREDICTO, intentos en rojo 0/3
-- `git diff main...HEAD --stat`: 2 ficheros, 8 inserciones, 2 borrados (negocio.ts, rebalanceo.ts)
+- npx vitest run apps/api/test/aceptacion/cr2-completar-recargar.test.ts: Tests  11 passed (11)
+- npm run build: ✓ built in 1.41s
+- node scripts/estado.mjs cr2-completar-recargar (antes de este informe): spec INTACTO, tests INTACTO, QA APROBADO (DIFF CAMBIADO: revisar otra vez)
+- npm test (ejecutado por el coordinador en main): api 799 passed, web 70 passed
+- npm audit --omit=dev (ejecutado por el coordinador): found 0 vulnerabilities
+- grep eval/new Function/child_process: sin salida
+- grep anthropic/openai/@ai-sdk: sin salida
 
 ## SIN VERIFICAR
-- `git -C <ruta> diff` fue bloqueado por la guardia (hook), así que se usó `git diff` desde el directorio de trabajo. No afecta al resultado.
-- No se ejecutó el servidor con NODE_ENV=production. Se comprobó solo por lectura de middleware.ts.
-- El diff de main...HEAD solo incluye la parte ya commiteada. Los tests y la spec siguen sin trackear (untracked), según git status, y se revisaron leyendo los ficheros.
+- npm test y npm audit no los ejecuté yo: son las cifras que me pasó el coordinador.
+- El grep de api_key, secret y password y el límite de tamaño de express.json: no se ejecutaron.
+- La concurrencia y el horario al completar quedan fuera de alcance según design.md.
