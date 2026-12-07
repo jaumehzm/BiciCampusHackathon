@@ -32,3 +32,12 @@ El sistema MUST contar en `tiempoMedioResolucionMin` solo las tareas `HECHA` cuy
 #### Scenario: [US-118] CA4 [CR2-W11] una tarea HECHA hace 8 días queda fuera de la ventana
 - **WHEN** hay una tarea HECHA hace 6 días con 30 minutos entre creadaEn y hechaEn, una tarea HECHA hace 8 días con 90 minutos y u5 hace GET /api/panel
 - **THEN** responde 200 con tiempoMedioResolucionMin=30 (KPI Tiempo medio de resolución=30 minutos)
+
+## MODIFIED Requirements
+
+### Requirement: [E4-PANEL] El panel muestra los indicadores de la flota
+El sistema MUST responder 200 a `GET /api/panel` del GESTOR con `disponibilidad`, `vehiculosDisponibles`, `vehiculosOperativos`, `viajesHoy`, `ingresosHoy` (en céntimos, D-000), `incidenciasAbiertas` (`{ total, grave, leve }`, con las ABIERTA y EN_REPARACION), `top3` (D-045, D-036), `tareasAbiertas` y `tiempoMedioResolucionMin` ([CR2-W11], D-096). Con el estado semilla y el reloj a 2026-12-01 09:10 la respuesta MUST ser la de un día sin actividad, sin tareas abiertas y con tiempo medio de resolución 0.
+
+#### Scenario: [US-60] CA1 [E4-PANEL] u5 ve el panel con el estado semilla
+- **WHEN** el estado es el semilla, el reloj marca 2026-12-01 09:10 y u5 hace GET /api/panel
+- **THEN** responde 200 con disponibilidad=100,0 % (79 de 79); viajesHoy=0; ingresosHoy=0; incidenciasAbiertas=1 (GRAVE=1; LEVE=0); top3=[]; tareasAbiertas=0; tiempoMedioResolucionMin=0
