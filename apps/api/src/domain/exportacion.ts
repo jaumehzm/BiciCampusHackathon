@@ -39,6 +39,45 @@ const formato = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
+export function formatearImporteEur(cent: number): string {
+  return `${Math.floor(cent / 100)},${String(cent % 100).padStart(2, "0")}`;
+}
+
+export function minutosViaje(inicio: string, fin: string): number {
+  return Math.ceil((new Date(fin).getTime() - new Date(inicio).getTime()) / 60000);
+}
+
+export interface PrestamoViaje {
+  codigo: string;
+  vehiculo_id: string;
+  tipo: string;
+  origen_id: string | null;
+  destino_id: string | null;
+  zona_id: string | null;
+  inicio: string;
+  fin: string;
+  importe_cent: number | null;
+  recargo_cent: number | null;
+}
+
+export function filaViaje(p: PrestamoViaje): string[] {
+  const importe = p.importe_cent ?? 0;
+  const recargo = p.recargo_cent ?? 0;
+  return [
+    p.codigo,
+    p.vehiculo_id,
+    p.tipo,
+    p.origen_id ?? "",
+    p.destino_id ?? p.zona_id ?? "",
+    formatearFechaLocal(p.inicio),
+    formatearFechaLocal(p.fin),
+    String(minutosViaje(p.inicio, p.fin)),
+    formatearImporteEur(importe),
+    formatearImporteEur(recargo),
+    formatearImporteEur(importe + recargo),
+  ];
+}
+
 export function formatearFechaLocal(iso: string): string {
   const p = Object.fromEntries(formato.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
