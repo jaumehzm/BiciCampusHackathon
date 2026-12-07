@@ -806,3 +806,275 @@ El sistema MUST responder 409 con code `TRANSICION_INVALIDA` si el operario inte
 #### Scenario: [US-111] CA5 [CR2-W7] u4 no puede tomar una tarea CANCELADA
 - **WHEN** u4 hace POST /api/tareas/{id}/tomar con la tarea REPONER ST-07 CANCELADA y u4 con 0 tareas ASIGNADA
 - **THEN** responde 409 con code `TRANSICION_INVALIDA` y la tarea REPONER ST-07 sigue CANCELADA
+
+### Requirement: [CR2-W5] El proceso no duplica tareas abiertas
+El sistema MUST NOT crear, en el proceso de rebalanceo ([CR2-W1]), una tarea si ya hay una abierta (`PENDIENTE` o `ASIGNADA`) del mismo tipo para la misma estación (`REPONER`, `RETIRAR`) o el mismo vehículo (`RECOGER`, `RECARGAR`) (D-092). La tarea abierta MUST quedar sin cambios y varias ejecuciones seguidas MUST dejar una sola abierta por clave. Cada estación activa MUST generar su propia tarea. Acota la creación de [CR2-W2], [CR2-W3] y [CR2-W4]; `creadas` MUST contar solo las tareas nuevas.
+
+#### Scenario: [US-104] CA1 [CR2-W5] dos ejecuciones seguidas dejan 1 REPONER abierta en ST-07
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar dos veces seguidas con ST-07 con 2 reservables y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 las dos veces y las tareas REPONER ST-07 abiertas=1
+
+#### Scenario: [US-104] CA2 [CR2-W5] dos ejecuciones seguidas con la semilla dejan 3 RECARGAR abiertas
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar dos veces seguidas con el estado semilla y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 las dos veces y las tareas RECARGAR abiertas=3 (P-018, P-019, P-020)
+
+#### Scenario: [US-104] CA3 [CR2-W5] una REPONER ASIGNADA a u4 no se duplica ni se toca
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 con 2 reservables, una tarea REPONER ST-07 ASIGNADA a u4 y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y las tareas REPONER ST-07 abiertas=1; la tarea REPONER ST-07 sigue ASIGNADA
+
+#### Scenario: [US-104] CA4 [CR2-W5] una REPONER anterior HECHA permite crear una nueva de 5
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 con 1 reservable, una tarea REPONER ST-07 anterior HECHA (completada con 1 vehículo, cantidad era 6) y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y la tarea REPONER ST-07 nueva pasa a PENDIENTE; cantidad=5; prioridad=MEDIA
+
+#### Scenario: [US-104] CA5 [CR2-W5] una RECOGER PENDIENTE de P-003 no se duplica
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con P-003 FUERA_DE_ESTACION en Z-01, una tarea RECOGER P-003 PENDIENTE y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y las tareas RECOGER P-003 abiertas=1
+
+#### Scenario: [US-104] CA6 [CR2-W5] ST-07 y ST-08 generan una REPONER cada una
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 con 2 reservables, ST-08 con 3 reservables y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y las tareas REPONER creadas=2 (ST-07 cantidad=4, ST-08 cantidad=5)
+
+### Requirement: [CR2-W5] Una tarea cerrada no bloquea y una abierta conserva sus datos
+El sistema MUST permitir crear una tarea nueva del mismo tipo y la misma estación (o vehículo) cuando la anterior está `HECHA` o `CANCELADA`, con la `cantidad` y la `prioridad` que correspondan al estado actual (D-092). Una tarea abierta MUST NOT actualizarse: conserva su `cantidad` y su `prioridad` aunque cambie el estado de la estación. Una `REPONER` y una `RETIRAR` abiertas MAY coexistir en la misma estación, y el sistema MUST crear la que falte si su condición se cumple (D-092, D-090).
+
+#### Scenario: [US-105] CA1 [CR2-W5] una REPONER anterior CANCELADA permite crear una nueva de 4
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 con 2 reservables, una tarea REPONER ST-07 anterior CANCELADA y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y la tarea REPONER ST-07 nueva pasa a PENDIENTE; cantidad=4; prioridad=MEDIA
+
+#### Scenario: [US-105] CA2 [CR2-W5] la REPONER PENDIENTE conserva cantidad 4 aunque ST-07 baje a 0 reservables
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 con 0 reservables, una tarea REPONER ST-07 PENDIENTE creada con cantidad=4 y prioridad=MEDIA (cuando tenía 2 reservables) y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y las tareas REPONER ST-07 abiertas=1; la tarea REPONER ST-07 sigue PENDIENTE con cantidad=4; prioridad=MEDIA
+
+#### Scenario: [US-105] CA3 [CR2-W5] ST-07 con 12 AVERIADO y REPONER pendiente solo añade RETIRAR
+- **WHEN** u4 hace POST /api/rebalanceo/ejecutar con ST-07 capacidad 12 con 12 presentes, todos AVERIADO, una tarea REPONER ST-07 PENDIENTE y X-Reloj 2026-12-01T09:00
+- **THEN** responde 200 y la tarea RETIRAR ST-07 pasa a PENDIENTE; las tareas REPONER ST-07 abiertas=1; las tareas RETIRAR ST-07 abiertas=1
+
+### Requirement: [CR2-W8] Completar una REPONER mueve los vehículos a la estación
+El sistema MUST ofrecer `POST /api/tareas/:id/completar` al `OPERARIO` con la tarea `ASIGNADA`. Con una `REPONER` y el cuerpo `{ origenId, vehiculoIds[] }`, si todos los vehículos están `DISPONIBLE` en `origenId` y la estación de la tarea tiene docks libres para todos, MUST responder 200 con la tarea `HECHA` y mover los vehículos a esa estación, donde MUST seguir `DISPONIBLE`. Completar no comprueba el horario de servicio.
+
+#### Scenario: [US-112] CA1 [CR2-W8] u4 completa REPONER de ST-07 con 4 bicis de ST-01
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001, B-002, B-003, B-004]} con la tarea REPONER ST-07 ASIGNADA a u4 (cantidad 4), ST-07 con 2 vehículos presentes y ST-01 con 10 bicis (B-001 a B-010)
+- **THEN** responde 200 y la tarea REPONER ST-07 pasa a HECHA; ST-07 presentes=6; ST-01 bicis=6; B-001 sigue DISPONIBLE
+
+#### Scenario: [US-112] CA3 [CR2-W8] ST-07 con 11 presentes admite 1 vehículo (límite)
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 ASIGNADA a u4 y ST-07 con 11 vehículos presentes (límite, 1 dock libre)
+- **THEN** responde 200 y la tarea REPONER ST-07 pasa a HECHA; ST-07 presentes=12
+
+### Requirement: [CR2-W8] Completar REPONER exige docks libres para todos los vehículos
+El sistema MUST rechazar completar una `REPONER` con 409 y code `ESTACION_LLENA` si los docks libres de la estación de la tarea son menos que el número de vehículos de `vehiculoIds` (D-007). La tarea MUST seguir `ASIGNADA` y ningún vehículo MUST cambiar de estación.
+
+#### Scenario: [US-112] CA2 [CR2-W8] ST-07 con 11 presentes no admite 2 vehículos
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001, B-002]} con la tarea REPONER ST-07 ASIGNADA a u4 y ST-07 con 11 vehículos presentes
+- **THEN** responde 409 con code `ESTACION_LLENA` y la tarea REPONER ST-07 sigue ASIGNADA; ST-07 presentes=11; B-001 sigue DISPONIBLE en ST-01
+
+### Requirement: [CR2-W9] REPONER se completa con al menos un vehículo
+El sistema MUST completar una `REPONER` con 200 cuando `vehiculoIds` tiene al menos 1 vehículo válido, aunque sean menos que la `cantidad` de la tarea (D-095). La tarea MUST pasar a `HECHA` y la estación de la tarea MUST recibir solo los vehículos indicados.
+
+#### Scenario: [US-112] CA4 [CR2-W9] u4 completa REPONER con 1 vehículo aunque la cantidad sea 4
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 ASIGNADA a u4 (cantidad 4) y ST-07 con 2 vehículos presentes
+- **THEN** responde 200 y la tarea REPONER ST-07 pasa a HECHA; ST-07 presentes=3
+
+#### Scenario: [US-112] CA5 [CR2-W9] u4 completa REPONER de cantidad 6 con 3 vehículos
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001, B-002, B-003]} con la tarea REPONER ST-07 ASIGNADA a u4 (cantidad 6, ST-07 con 0 reservables) y ST-07 con 2 vehículos presentes
+- **THEN** responde 200 y la tarea REPONER ST-07 pasa a HECHA; ST-07 presentes=5
+
+### Requirement: [CR2-W9] REPONER sin vehículos da VEHICULOS_INSUFICIENTES
+El sistema MUST responder 409 con code `VEHICULOS_INSUFICIENTES` si `vehiculoIds` está vacío al completar una `REPONER` (D-094, D-095). La tarea MUST seguir `ASIGNADA`.
+
+#### Scenario: [US-113] CA1 [CR2-W9] completar REPONER sin vehículos da VEHICULOS_INSUFICIENTES
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: []} con la tarea REPONER ST-07 ASIGNADA a u4
+- **THEN** responde 409 con code `VEHICULOS_INSUFICIENTES` y la tarea REPONER ST-07 sigue ASIGNADA
+
+### Requirement: [CR2-W8] Solo se llevan vehículos DISPONIBLE al completar REPONER
+El sistema MUST responder 409 con code `VEHICULO_NO_DISPONIBLE` si algún vehículo de `vehiculoIds` no está `DISPONIBLE` (por ejemplo `AVERIADO` o `RESERVADO`). La lista MUST rechazarse entera: la tarea MUST seguir `ASIGNADA` y ningún vehículo MUST cambiar de estado ni de estación.
+
+#### Scenario: [US-113] CA3 [CR2-W8] B-060 AVERIADO no se puede llevar a ST-07
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-08, vehiculoIds: [B-060]} con la tarea REPONER ST-07 ASIGNADA a u4 y B-060 AVERIADO en ST-08
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea REPONER ST-07 sigue ASIGNADA; B-060 sigue AVERIADO
+
+#### Scenario: [US-113] CA5 [CR2-W8] B-056 RESERVADO por u1 no se puede llevar a ST-07
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-08, vehiculoIds: [B-056]} con la tarea REPONER ST-07 ASIGNADA a u4 y B-056 RESERVADO por u1 en ST-08
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea REPONER ST-07 sigue ASIGNADA; B-056 sigue RESERVADO
+
+### Requirement: [CR2-W9] Los vehículos de REPONER deben estar en la estación de origen
+El sistema MUST responder 409 con code `VEHICULO_NO_DISPONIBLE` si algún vehículo de `vehiculoIds` no está en la estación `origenId` (D-094). La tarea MUST seguir `ASIGNADA` y el vehículo MUST conservar su estación.
+
+#### Scenario: [US-113] CA6 [CR2-W9] B-011 de ST-02 no está en el origen ST-01
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-011]} con la tarea REPONER ST-07 ASIGNADA a u4 y B-011 DISPONIBLE en ST-02 (no está en ST-01)
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea REPONER ST-07 sigue ASIGNADA; B-011 sigue DISPONIBLE en ST-02
+
+### Requirement: [CR2-W8] Orden de errores al completar REPONER
+El sistema MUST dar 409 `TRANSICION_INVALIDA` si la tarea no está `ASIGNADA`. Después MUST responder el primer error que falle en este orden: `ROL_NO_AUTORIZADO` (operario sin la tarea asignada), `VEHICULOS_INSUFICIENTES`, `VEHICULO_NO_DISPONIBLE`, `ESTACION_LLENA` (D-094). Así, lista vacía o vehículo no disponible MUST ganar a `ESTACION_LLENA`.
+
+#### Scenario: [US-113] CA2 [CR2-W8] completar REPONER sin vehículos y con ST-07 llena da VEHICULOS_INSUFICIENTES
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: []} con la tarea REPONER ST-07 ASIGNADA a u4 y ST-07 con 12 presentes (0 docks libres)
+- **THEN** responde 409 con code `VEHICULOS_INSUFICIENTES` y la tarea REPONER ST-07 sigue ASIGNADA
+
+#### Scenario: [US-113] CA4 [CR2-W8] B-060 AVERIADO junto a B-056 DISPONIBLE rechaza toda la lista
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-08, vehiculoIds: [B-060, B-056]} con la tarea REPONER ST-07 ASIGNADA a u4, ST-07 con 11 presentes (1 dock libre), B-060 AVERIADO y B-056 DISPONIBLE en ST-08
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea REPONER ST-07 sigue ASIGNADA; ST-07 presentes=11
+
+### Requirement: [CR2-W8] Completar una RETIRAR mueve los vehículos a la estación de destino
+El sistema MUST completar una `RETIRAR` en `POST /api/tareas/:id/completar` al `OPERARIO` con la tarea `ASIGNADA`, con el cuerpo `{ destinoId, vehiculoIds[] }`. Si todos los vehículos están `DISPONIBLE` en la estación de la tarea y `destinoId` tiene docks libres para todos, MUST responder 200 con la tarea `HECHA` y mover los vehículos a `destinoId`, donde MUST seguir `DISPONIBLE`. Los errores siguen el orden de D-094: `TRANSICION_INVALIDA` si la tarea no está `ASIGNADA`, `ROL_NO_AUTORIZADO`, `VEHICULOS_INSUFICIENTES`, `VEHICULO_NO_DISPONIBLE` y `ESTACION_LLENA`. Completar no comprueba el horario de servicio.
+
+#### Scenario: [US-114] CA1 [CR2-W8] u4 completa RETIRAR de ST-02 con 3 bicis hacia ST-05
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-05, vehiculoIds: [B-011, B-012, B-013]} con la tarea RETIRAR ST-02 ASIGNADA a u4 (cantidad 3), ST-02 con 13 presentes y ST-05 con 8 presentes (4 docks libres)
+- **THEN** responde 200 y la tarea RETIRAR ST-02 pasa a HECHA; ST-02 presentes=10; ST-05 presentes=11; B-011 sigue DISPONIBLE
+
+### Requirement: [CR2-W8] Completar RETIRAR exige docks libres en el destino para todos los vehículos
+El sistema MUST rechazar completar una `RETIRAR` con 409 y code `ESTACION_LLENA` si los docks libres de `destinoId` son menos que el número de vehículos de `vehiculoIds` (D-007). La tarea MUST seguir `ASIGNADA` y ningún vehículo MUST cambiar de estación.
+
+#### Scenario: [US-114] CA2 [CR2-W8] ST-04 con 2 docks libres no admite 3 bicis
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-04, vehiculoIds: [B-011, B-012, B-013]} con la tarea RETIRAR ST-02 ASIGNADA a u4 (cantidad 3) y ST-04 con 10 presentes (2 docks libres)
+- **THEN** responde 409 con code `ESTACION_LLENA` y la tarea RETIRAR ST-02 sigue ASIGNADA; ST-02 presentes=13; ST-04 presentes=10
+
+### Requirement: [CR2-W9] Límite de docks libres del destino al completar RETIRAR
+El sistema MUST completar una `RETIRAR` con 200 cuando los docks libres de `destinoId` son iguales al número de vehículos de `vehiculoIds`, y MUST responder 409 `ESTACION_LLENA` cuando son uno menos (D-007). Con 200, `destinoId` MUST recibir solo los vehículos indicados; con 409, la tarea MUST seguir `ASIGNADA`.
+
+#### Scenario: [US-114] CA4 [CR2-W9] ST-04 con 3 docks libres admite 3 bicis (límite)
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-04, vehiculoIds: [B-011, B-012, B-013]} con la tarea RETIRAR ST-02 ASIGNADA a u4 y ST-04 con 9 presentes (3 docks libres, límite)
+- **THEN** responde 200 y la tarea RETIRAR ST-02 pasa a HECHA; ST-04 presentes=12
+
+#### Scenario: [US-114] CA5 [CR2-W9] ST-04 con 10 presentes no admite 3 bicis
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-04, vehiculoIds: [B-011, B-012, B-013]} con la tarea RETIRAR ST-02 ASIGNADA a u4 y ST-04 con 10 presentes (2 docks libres)
+- **THEN** responde 409 con code `ESTACION_LLENA` y la tarea RETIRAR ST-02 sigue ASIGNADA; ST-04 presentes=10
+
+### Requirement: [CR2-W9] RETIRAR sin vehículos da VEHICULOS_INSUFICIENTES
+El sistema MUST responder 409 con code `VEHICULOS_INSUFICIENTES` si `vehiculoIds` está vacío al completar una `RETIRAR` (D-094, D-095). La tarea MUST seguir `ASIGNADA`. Basta 1 vehículo válido para completarla aunque sea menos que la `cantidad` (D-095).
+
+#### Scenario: [US-114] CA3 [CR2-W9] completar RETIRAR sin vehículos da VEHICULOS_INSUFICIENTES
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-05, vehiculoIds: []} con la tarea RETIRAR ST-02 ASIGNADA a u4
+- **THEN** responde 409 con code `VEHICULOS_INSUFICIENTES` y la tarea RETIRAR ST-02 sigue ASIGNADA
+
+### Requirement: [CR2-W8] Solo se retiran vehículos DISPONIBLE
+El sistema MUST responder 409 con code `VEHICULO_NO_DISPONIBLE` si algún vehículo de `vehiculoIds` no está `DISPONIBLE` al completar una `RETIRAR` (por ejemplo `AVERIADO` o `RESERVADO`). La lista MUST rechazarse entera: la tarea MUST seguir `ASIGNADA` y ningún vehículo MUST cambiar de estado ni de estación.
+
+#### Scenario: [US-114] CA6 [CR2-W8] B-060 AVERIADO no se puede retirar de ST-08
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-05, vehiculoIds: [B-060]} con la tarea RETIRAR ST-08 ASIGNADA a u4, B-060 AVERIADO en ST-08 y ST-05 con 8 presentes
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea RETIRAR ST-08 sigue ASIGNADA; B-060 sigue AVERIADO
+
+#### Scenario: [US-114] CA7 [CR2-W8] B-011 RESERVADO por u1 no se puede retirar de ST-02
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-05, vehiculoIds: [B-011]} con la tarea RETIRAR ST-02 ASIGNADA a u4, B-011 RESERVADO por u1 en ST-02 y ST-05 con 8 presentes
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea RETIRAR ST-02 sigue ASIGNADA; B-011 sigue RESERVADO
+
+### Requirement: [CR2-W8] Los vehículos de RETIRAR deben estar en la estación de la tarea
+El sistema MUST responder 409 con code `VEHICULO_NO_DISPONIBLE` si algún vehículo de `vehiculoIds` no está en la estación de la `RETIRAR` (D-094). La tarea MUST seguir `ASIGNADA` y el vehículo MUST conservar su estación.
+
+#### Scenario: [US-114] CA8 [CR2-W8] B-001 de ST-01 no está en ST-02
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {destinoId: ST-05, vehiculoIds: [B-001]} con la tarea RETIRAR ST-02 ASIGNADA a u4, B-001 DISPONIBLE en ST-01 (no está en ST-02) y ST-05 con 8 presentes
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea RETIRAR ST-02 sigue ASIGNADA; B-001 sigue DISPONIBLE en ST-01
+
+### Requirement: [CR2-W8] Completar una RECOGER deja el vehículo DISPONIBLE en la estación indicada
+El sistema MUST completar una `RECOGER` en `POST /api/tareas/:id/completar` al `OPERARIO` con la tarea `ASIGNADA`, con el cuerpo `{ estacionId }`. Si el vehículo de la tarea está `FUERA_DE_ESTACION` y `estacionId` es una estación activa con docks libres, MUST responder 200 con la tarea `HECHA` y dejar el vehículo `DISPONIBLE` en `estacionId`, sin zona y con la batería intacta (como `POST /api/vehiculos/:id/recoger`, D-054, D-058). Los errores siguen el orden de D-094: `TRANSICION_INVALIDA` si la tarea no está `ASIGNADA`, `ROL_NO_AUTORIZADO`, `VEHICULO_NO_DISPONIBLE`, `ESTACION_NO_OPERATIVA` y `ESTACION_LLENA`.
+
+#### Scenario: [US-115] CA1 [CR2-W8] u4 completa RECOGER de P-003 en ST-01
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-01} con la tarea RECOGER P-003 ASIGNADA a u4, P-003 FUERA_DE_ESTACION en Z-01 y ST-01 con 14 presentes
+- **THEN** responde 200 y la tarea RECOGER P-003 pasa a HECHA; P-003 pasa a DISPONIBLE en ST-01
+
+### Requirement: [CR2-W8] Completar RECOGER no comprueba el horario de servicio
+El sistema MUST completar una `RECOGER` también fuera del horario de servicio, por ejemplo a las 22:30 (D-094, D-058). El resultado MUST ser el mismo que dentro de horario.
+
+#### Scenario: [US-115] CA4 [CR2-W8] u4 completa RECOGER a las 22:30 fuera de horario
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-01} (X-Reloj 2026-12-01T22:30) con la tarea RECOGER P-003 ASIGNADA a u4, P-003 FUERA_DE_ESTACION en Z-01 y ST-01 con 14 presentes
+- **THEN** responde 200 y la tarea RECOGER P-003 pasa a HECHA; P-003 pasa a DISPONIBLE en ST-01
+
+### Requirement: [CR2-W8] La estación de destino de RECOGER necesita un dock libre
+El sistema MUST rechazar completar una `RECOGER` con 409 y code `ESTACION_LLENA` si `estacionId` no tiene docks libres (D-007). La tarea MUST seguir `ASIGNADA` y el vehículo MUST seguir `FUERA_DE_ESTACION`.
+
+#### Scenario: [US-115] CA2 [CR2-W8] ST-06 llena no admite a P-003
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-06} con la tarea RECOGER P-003 ASIGNADA a u4, P-003 FUERA_DE_ESTACION y ST-06 con 16 presentes (0 docks libres)
+- **THEN** responde 409 con code `ESTACION_LLENA` y la tarea RECOGER P-003 sigue ASIGNADA; P-003 sigue FUERA_DE_ESTACION
+
+### Requirement: [CR2-W8] La estación de destino de RECOGER debe estar activa
+El sistema MUST rechazar completar una `RECOGER` con 409 y code `ESTACION_NO_OPERATIVA` si `estacionId` es una estación inactiva (D-058). La tarea MUST seguir `ASIGNADA` y el vehículo MUST seguir `FUERA_DE_ESTACION`.
+
+#### Scenario: [US-115] CA7 [CR2-W8] ST-09 inactiva no admite a P-003
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-09} con la tarea RECOGER P-003 ASIGNADA a u4, P-003 FUERA_DE_ESTACION en Z-01 y ST-09 activa=false
+- **THEN** responde 409 con code `ESTACION_NO_OPERATIVA` y la tarea RECOGER P-003 sigue ASIGNADA; P-003 sigue FUERA_DE_ESTACION
+
+### Requirement: [CR2-W8] Un vehículo ya recogido no permite completar la RECOGER
+El sistema MUST responder 409 con code `VEHICULO_NO_DISPONIBLE` si el vehículo de la `RECOGER` ya no está `FUERA_DE_ESTACION` (por ejemplo, ya recogido con `POST /api/vehiculos/:id/recoger`) (D-054, D-094). Este error MUST ganar a `ESTACION_LLENA` y a `ESTACION_NO_OPERATIVA`. La tarea MUST seguir `ASIGNADA`.
+
+#### Scenario: [US-115] CA3 [CR2-W8] P-003 ya recogido no se puede completar de nuevo
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-01} con la tarea RECOGER P-003 ASIGNADA a u4 y P-003 ya DISPONIBLE en ST-01 (recogido antes con POST /api/vehiculos/P-003/recoger)
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea RECOGER P-003 sigue ASIGNADA
+
+#### Scenario: [US-115] CA8 [CR2-W8] P-003 ya DISPONIBLE gana VEHICULO_NO_DISPONIBLE sobre ST-06 llena
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-06} con la tarea RECOGER P-003 ASIGNADA a u4, P-003 ya DISPONIBLE en ST-01 y ST-06 con 16 presentes (0 docks libres)
+- **THEN** responde 409 con code `VEHICULO_NO_DISPONIBLE` y la tarea RECOGER P-003 sigue ASIGNADA
+
+### Requirement: [CR2-W8] La estación de destino de RECOGER debe existir
+El sistema MUST responder 404 con code `NO_ENCONTRADO` si `estacionId` no corresponde a ninguna estación al completar una `RECOGER` (D-058). La tarea MUST seguir `ASIGNADA` y el vehículo MUST seguir `FUERA_DE_ESTACION`.
+
+#### Scenario: [US-115] CA5 [CR2-W8] estacionId ST-99 inexistente da NO_ENCONTRADO
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {estacionId: ST-99} con la tarea RECOGER P-003 ASIGNADA a u4 y P-003 FUERA_DE_ESTACION en Z-01
+- **THEN** responde 404 con code `NO_ENCONTRADO` y la tarea RECOGER P-003 sigue ASIGNADA; P-003 sigue FUERA_DE_ESTACION
+
+### Requirement: [CR2-W8] Completar RECOGER exige estacionId
+El sistema MUST responder 422 con code `PARAMETRO_INVALIDO` si el cuerpo de la `RECOGER` no trae `estacionId` (D-058, D-013). La tarea MUST seguir `ASIGNADA`.
+
+#### Scenario: [US-115] CA6 [CR2-W8] completar RECOGER sin estacionId da PARAMETRO_INVALIDO
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {} con la tarea RECOGER P-003 ASIGNADA a u4 y P-003 FUERA_DE_ESTACION en Z-01
+- **THEN** responde 422 con code `PARAMETRO_INVALIDO` y la tarea RECOGER P-003 sigue ASIGNADA
+
+### Requirement: [CR2-W8] Completar una RECARGAR deja la batería en 100
+El sistema MUST completar una `RECARGAR` en `POST /api/tareas/:id/completar` al `OPERARIO` con la tarea `ASIGNADA`, sin necesidad de cuerpo. MUST responder 200 con la tarea `HECHA` y dejar la batería del patinete de la tarea en `bateriaCompletaPct`. El patinete MUST conservar su estado (sigue `DISPONIBLE`) y su estación (D-094, D-064).
+
+#### Scenario: [US-116] CA1 [CR2-W8] u4 completa RECARGAR de P-018 y la batería queda en 100
+- **WHEN** u4 hace POST /api/tareas/{id}/completar sin cuerpo con la tarea RECARGAR P-018 ASIGNADA a u4 y P-018 DISPONIBLE en ST-07 con batería 19
+- **THEN** responde 200 y la tarea RECARGAR P-018 pasa a HECHA; P-018 bateria=100; P-018 sigue DISPONIBLE
+
+### Requirement: [CR2-W8] Solo el OPERARIO puede completar una tarea
+El sistema MUST rechazar con 409 y code `ROL_NO_AUTORIZADO` que un usuario con rol distinto de `OPERARIO` (`USUARIO` o `GESTOR`) complete una tarea (D-094, D-001). Este error MUST ganar a cualquier otro, incluido `VEHICULOS_INSUFICIENTES` (D-094, D-113). La tarea MUST seguir `ASIGNADA` y los vehículos MUST quedar sin cambios.
+
+#### Scenario: [US-116] CA2 [CR2-W8] u1 USUARIO no puede completar una tarea
+- **WHEN** u1 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 ASIGNADA a u4 y u1 USUARIO
+- **THEN** responde 409 con code `ROL_NO_AUTORIZADO` y la tarea REPONER ST-07 sigue ASIGNADA; B-001 sigue DISPONIBLE en ST-01
+
+#### Scenario: [US-116] CA3 [CR2-W8] u5 GESTOR no puede completar una tarea
+- **WHEN** u5 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 ASIGNADA a u4 y u5 GESTOR
+- **THEN** responde 409 con code `ROL_NO_AUTORIZADO` y la tarea REPONER ST-07 sigue ASIGNADA
+
+#### Scenario: [US-116] CA8 [CR2-W8] u1 con lista vacía recibe ROL_NO_AUTORIZADO antes que VEHICULOS_INSUFICIENTES
+- **WHEN** u1 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: []} con la tarea REPONER ST-07 ASIGNADA a u4 y u1 USUARIO
+- **THEN** responde 409 con code `ROL_NO_AUTORIZADO` y la tarea REPONER ST-07 sigue ASIGNADA
+
+### Requirement: [CR2-W8] Solo el operario asignado completa su tarea
+El sistema MUST rechazar con 409 y code `ROL_NO_AUTORIZADO` que un `OPERARIO` complete una tarea `ASIGNADA` a otro operario (D-094, D-001). La tarea MUST seguir `ASIGNADA` a su titular.
+
+#### Scenario: [US-116] CA4 [CR2-W8] otro OPERARIO no puede completar la tarea de u4
+- **WHEN** un OPERARIO hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 ASIGNADA a un OPERARIO distinto del actor
+- **THEN** responde 409 con code `ROL_NO_AUTORIZADO` y la tarea REPONER ST-07 sigue ASIGNADA
+
+### Requirement: [CR2-W8] Solo se completa una tarea ASIGNADA
+El sistema MUST rechazar con 409 y code `TRANSICION_INVALIDA` completar una tarea que no esté `ASIGNADA`: `PENDIENTE` (sin tomar), `HECHA` o `CANCELADA` (D-094). La tarea MUST conservar su estado.
+
+#### Scenario: [US-116] CA5 [CR2-W8] u4 no puede completar una tarea PENDIENTE sin tomar
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 PENDIENTE (sin tomar)
+- **THEN** responde 409 con code `TRANSICION_INVALIDA` y la tarea REPONER ST-07 sigue PENDIENTE
+
+#### Scenario: [US-116] CA6 [CR2-W8] u4 no puede completar una tarea HECHA
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 HECHA
+- **THEN** responde 409 con code `TRANSICION_INVALIDA` y la tarea REPONER ST-07 sigue HECHA
+
+#### Scenario: [US-116] CA7 [CR2-W8] u4 no puede completar una tarea CANCELADA
+- **WHEN** u4 hace POST /api/tareas/{id}/completar {origenId: ST-01, vehiculoIds: [B-001]} con la tarea REPONER ST-07 CANCELADA
+- **THEN** responde 409 con code `TRANSICION_INVALIDA` y la tarea REPONER ST-07 sigue CANCELADA
+
+### Requirement: [E1-R6] El listado marca la batería baja con el umbral compartido
+El sistema MUST devolver en `GET /api/vehiculos` un patinete `DISPONIBLE` con batería menor que `bateriaMinimaPct` con `reservable=false` y `bateriaBaja=true`, y uno con batería igual a `bateriaMinimaPct` con `reservable=true` y `bateriaBaja=false` (D-005). El umbral MUST ser el mismo parámetro que usa E2-R5 al reservar.
+
+#### Scenario: [US-117] CA1 [E1-R6] P-018 con batería 19 no es reservable
+- **WHEN** u1 hace GET /api/vehiculos?tipo=PATINETE&estacionId=ST-07 con el estado semilla (P-018 DISPONIBLE en ST-07, batería 19)
+- **THEN** responde 200 y P-018 reservable=false; P-018 bateriaBaja=true
+
+#### Scenario: [US-117] CA2 [E1-R6] P-017 con batería 20 (límite) es reservable
+- **WHEN** u1 hace GET /api/vehiculos?tipo=PATINETE&estacionId=ST-06 con el estado semilla (P-017 DISPONIBLE en ST-06, batería 20)
+- **THEN** responde 200 y P-017 reservable=true; P-017 bateriaBaja=false
+
+### Requirement: [E1-R6] Un patinete recargado vuelve a ser reservable
+El sistema MUST devolver en `GET /api/vehiculos` un patinete cuya tarea `RECARGAR` está `HECHA` (batería en `bateriaCompletaPct`) con `reservable=true` y `bateriaBaja=false` (D-005, D-094).
+
+#### Scenario: [US-117] CA3 [E1-R6] P-018 recargado con batería 100 vuelve a ser reservable
+- **WHEN** u1 hace GET /api/vehiculos?tipo=PATINETE&estacionId=ST-07 con la tarea RECARGAR P-018 completada (HECHA) y P-018 con batería 100 en ST-07
+- **THEN** responde 200 y P-018 reservable=true; P-018 bateriaBaja=false
