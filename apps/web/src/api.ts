@@ -62,6 +62,19 @@ async function pedir<T>(ruta: string, metodo = "GET", cuerpo?: unknown): Promise
   return datos as T;
 }
 
+export async function descargarViajes(): Promise<Blob> {
+  const usuario = localStorage.getItem("usuario") ?? "u1";
+  let res: Response;
+  try {
+    res = await fetch(`/api/usuarios/${encodeURIComponent(usuario)}/viajes.csv`, { headers: { "X-Usuario": usuario } });
+  } catch {
+    throw new ErrorApi("ERROR_INTERNO");
+  }
+  if (res.ok) return res.blob();
+  const datos = await res.json().catch(() => null);
+  throw new ErrorApi(datos?.code ?? "ERROR_INTERNO", datos?.message);
+}
+
 export type Panel = {
   disponibilidad: number;
   vehiculosDisponibles: number;
