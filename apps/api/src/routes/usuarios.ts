@@ -4,7 +4,7 @@ import type { Db } from "../db/conexion.js";
 import type { PoliticaBloqueo } from "../app.js";
 import { bonosDe, crearBono, excesosDe, finalizadosDe, prestamosFinalizadosDe } from "../db/prestamos-repo.js";
 import { diaLocalMadrid, totalPagadoHoy, validarContratoBono } from "../domain/tarifas.js";
-import { construirCsv, formatearFechaLocal, ordenarViajes, COLUMNAS_VIAJES } from "../domain/exportacion.js";
+import { construirCsv, filaViaje, ordenarViajes } from "../domain/exportacion.js";
 import { ErrorNegocio } from "../errors.js";
 
 const paramsSchema = z.object({ id: z.string().min(1), usuario: z.string() });
@@ -15,13 +15,7 @@ export function usuarios(db: Db, politicaBloqueo: PoliticaBloqueo) {
     const p = paramsSchema.safeParse({ id: req.params.id, usuario: req.usuario });
     if (!p.success) throw new ErrorNegocio("PARAMETRO_INVALIDO", "Falta la cabecera X-Usuario");
     if (p.data.usuario !== p.data.id) throw new ErrorNegocio("NO_ES_TITULAR", "Solo el titular puede exportar sus viajes");
-    const filas = ordenarViajes(prestamosFinalizadosDe(db, p.data.id)).map((f) => {
-      const fila: string[] = COLUMNAS_VIAJES.map(() => "");
-      fila[0] = f.codigo;
-      fila[1] = f.vehiculo_id;
-      fila[6] = formatearFechaLocal(f.fin);
-      return fila;
-    });
+    const filas = ordenarViajes(prestamosFinalizadosDe(db, p.data.id)).map(filaViaje);
     res
       .status(200)
       .set("Content-Type", "text/csv; charset=utf-8")

@@ -118,9 +118,24 @@ export function excesosDe(db: Db, usuarioId: string): Date[] {
 export function prestamosFinalizadosDe(db: Db, usuarioId: string) {
   return db
     .prepare(
-      "SELECT id, codigo, vehiculo_id, fin FROM prestamos WHERE usuario_id = ? AND estado = 'FINALIZADO' AND fin IS NOT NULL",
+      `SELECT p.id, p.codigo, p.vehiculo_id, v.tipo, p.origen_id, p.destino_id, p.zona_id, p.inicio, p.fin,
+        p.importe_cent, p.recargo_cent
+       FROM prestamos p JOIN vehiculos v ON v.id = p.vehiculo_id
+       WHERE p.usuario_id = ? AND p.estado = 'FINALIZADO' AND p.fin IS NOT NULL`,
     )
-    .all(usuarioId) as { id: number; codigo: string; vehiculo_id: string; fin: string }[];
+    .all(usuarioId) as {
+    id: number;
+    codigo: string;
+    vehiculo_id: string;
+    tipo: string;
+    origen_id: string | null;
+    destino_id: string | null;
+    zona_id: string | null;
+    inicio: string;
+    fin: string;
+    importe_cent: number | null;
+    recargo_cent: number | null;
+  }[];
 }
 
 export function finalizadosDe(db: Db, usuarioId: string) {
