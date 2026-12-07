@@ -123,6 +123,15 @@ export function prestamosFinalizadosDe(db: Db, usuarioId: string) {
     .all(usuarioId) as { id: number; codigo: string; vehiculo_id: string; fin: string }[];
 }
 
+export function finalizadosDe(db: Db, usuarioId: string) {
+  const filas = db
+    .prepare(
+      "SELECT fin, importe_cent, recargo_cent FROM prestamos WHERE usuario_id = ? AND estado = 'FINALIZADO' AND fin IS NOT NULL",
+    )
+    .all(usuarioId) as { fin: string; importe_cent: number | null; recargo_cent: number | null }[];
+  return filas.map((f) => ({ fin: new Date(f.fin), importeCent: f.importe_cent ?? 0, recargoCent: f.recargo_cent ?? 0 }));
+}
+
 export function crearReserva(db: Db, usuarioId: string, vehiculoId: string, creada: Date, expira: Date) {
   const r = db
     .prepare("INSERT INTO reservas (usuario_id, vehiculo_id, creada, expira, estado) VALUES (?, ?, ?, ?, 'ACTIVA')")

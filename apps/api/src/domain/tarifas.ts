@@ -34,6 +34,17 @@ export function descuentoPlus(tarifa: number): number {
 }
 
 /** [E3-R3] */
+/** [E3-R9] Total pagado (importe más recargo) en préstamos devueltos en el día natural de now. */
+export function totalPagadoHoy(
+  prestamos: readonly { fin: Date; importeCent: number; recargoCent: number }[],
+  now: Date,
+): number {
+  const hoy = diaLocalMadrid(now);
+  return prestamos
+    .filter((p) => diaLocalMadrid(p.fin) === hoy)
+    .reduce((s, p) => s + p.importeCent + p.recargoCent, 0);
+}
+
 export function aplicarTope(importe: number, yaPagadoHoy: number): number {
   return Math.min(importe, Math.max(0, negocio.topeDiarioCent - yaPagadoHoy));
 }

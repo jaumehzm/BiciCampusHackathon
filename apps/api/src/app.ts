@@ -19,16 +19,17 @@ export type PoliticaBloqueo = typeof politicaPorDefecto;
 export function crearApp(db: Db, deps: { politicaBloqueo?: PoliticaBloqueo } = {}) {
   const app = express();
   app.use(express.json());
+  const politica = deps.politicaBloqueo ?? politicaPorDefecto;
   app.use(
     "/api",
     reloj,
     usuario,
     salud,
     estaciones(db),
-    vehiculos(db, deps.politicaBloqueo ?? politicaPorDefecto),
+    vehiculos(db, politica),
     prestamos(db),
     incidencias(db),
-    usuarios(db),
+    usuarios(db, politica),
     mantenimiento(db),
     panel(db),
     zonas(db),
