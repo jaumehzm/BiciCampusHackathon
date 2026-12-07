@@ -36,8 +36,11 @@ Alcance: el diff main...HEAD toca App.tsx, api.ts, PaginaCuenta.tsx, paginas.css
 - `node scripts/estado.mjs e5-web`: change e5-web: spec INTACTO, tests INTACTO, QA APROBADO (DIFF CAMBIADO: revisar otra vez), intentos en rojo 0/3
 - `grep -rnE '#[0-9a-fA-F]{3,6}' apps/web/src --exclude=tokens.css`: vacío
 - grep de IA, eval y secretos: vacío
+- `git show --stat HEAD` (ab337be, sellos del orquestador): 11 ficheros, 280 insertions: el test, los 3 sellos, las 2 capturas, qa-e5-web.md y los 4 ficheros de openspec/changes/e5-web. Ningún fichero de apps/ salvo el test.
+- `git diff HEAD~1 -- openspec/changes/e5-web/tasks.md`: sale como fichero nuevo (HEAD~1 no lo tenía), con la task 3.1 en [x] y las demás tasks igual que antes (1.1 y 2.1 a 2.5 ya en [x]). No se puede aislar el cambio de una sola línea porque nunca estuvo commiteado antes; el contenido es coherente con lo descrito. git status: limpio.
 
 ## SIN VERIFICAR
 - Ancho intermedio (401 a 1000px): no hay captura, solo 390px y 1280px.
 - Descarga efectiva en un navegador real con createObjectURL: solo se comprobó en jsdom con mocks.
 - Foco visible y prefers-reduced-motion: no se comprobaron visualmente; dependen de global.css, que no cambia.
+- Que el cambio en tasks.md sea solo la línea 3.1: git no lo permite aislar (ver EVIDENCIA).
